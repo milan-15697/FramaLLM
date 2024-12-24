@@ -1,30 +1,52 @@
+import os
 import subprocess
+import tempfile
 
-def execute_frama_c_analysis(container_id, local_file_path, container_file_path):
-    try:
-        copy_command = ["docker", "cp", local_file_path, f"{container_id}:{container_file_path}"]
-        subprocess.run(copy_command, check=True)
-        print(f"Copied {local_file_path} to container {container_id}:{container_file_path}")
-
-        # exec_command = ["docker", "exec", "-it", container_id, "frama-c", "-eva", container_file_path]
-        exec_command = ["docker", "exec", container_id, "frama-c",
-                        "-wp", container_file_path]
-        result = subprocess.run(exec_command, check=True, text=True, capture_output=True)
-        print("Frama-C analysis completed.")
-
-        output = result.stdout
-        return output
-    except subprocess.CalledProcessError as e:
-        print(f"Error occurred: {e}")
-        print(f"Command output: {e.output}")
-        return None
-
-if __name__ == "__main__":
+class FramaVerify:
     container_id = "858eb241b21d"
-    local_file_path = "sample.c"
     container_file_path = "/home/opam/sample.c"
 
-    analysis_output = execute_frama_c_analysis(container_id, local_file_path, container_file_path)
+    def execute_frama_c_analysis(self, code):
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".c", delete=False) as temp_file:
+                temp_file.write(code.encode('utf-8'))  # Save the code in UTF-8 encoding
+                temp_file_path = temp_file.name
+                print(f"Temporary file created at {temp_file_path}")
+
+            copy_command = ["docker", "cp", temp_file_path, f"{self.container_id}:{self.container_file_path}"]
+            subprocess.run(copy_command, check=True)
+            chmod_command = ["docker", "exec", "--user", "root", self.container_id, "chmod", "644", self.container_file_path]
+            subprocess.run(chmod_command, check=True)
+            exec_command = ["docker", "exec", "-it", self.container_id, "frama-c", "-eva", self.container_file_path]
+
+            # exec_command = ["docker", "exec", self.container_id, "frama-c",
+            #                 "-wp",
+            #                 self.container_file_path,  self.container_file_path]
+            return subprocess.run(exec_command, check=True, text=True, capture_output=True).stdout
+        except subprocess.CalledProcessError as e:
+            print(f"An error occurred: {e}")
+        finally:
+            try:
+                os.remove(temp_file_path)
+                print(f"Deleted temporary file at {temp_file_path}")
+            except Exception as cleanup_error:
+                print(f"Could not delete temporary file: {cleanup_error}")
+
+if __name__ == "__main__":
+    obj = FramaVerify()
+    code = """
+            int main() {
+                int i=0,n;
+                assume(0 <= n);
+                /*@ loop invariant i <= n; */
+                while(i < n) {
+                    i++;
+                }
+                assert(i == n);
+            }
+            """
+
+    analysis_output = obj.execute_frama_c_analysis(code)
 
     if analysis_output:
         print("Analysis Output:\n")
