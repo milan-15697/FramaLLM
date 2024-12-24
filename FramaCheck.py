@@ -6,12 +6,24 @@ class FramaVerify:
     container_id = "858eb241b21d"
     container_file_path = "/home/opam/sample.c"
 
+    def clean_code(self, code):
+        lines = code.strip().splitlines()
+
+        if lines[0].startswith("```"):  # Remove opening ``` line
+            lines = lines[1:]
+        if lines[-1].startswith("```"):  # Remove closing ``` line
+            lines = lines[:-1]
+
+        return "\n".join(lines)  # Recombine the cleaned lines
+
     def execute_frama_c_analysis(self, code):
+        code = self.clean_code(code)
+        print("Clean code", code)
+
         try:
             with tempfile.NamedTemporaryFile(suffix=".c", delete=False) as temp_file:
                 temp_file.write(code.encode('utf-8'))  # Save the code in UTF-8 encoding
                 temp_file_path = temp_file.name
-                print(f"Temporary file created at {temp_file_path}")
 
             copy_command = ["docker", "cp", temp_file_path, f"{self.container_id}:{self.container_file_path}"]
             subprocess.run(copy_command, check=True)
@@ -28,13 +40,13 @@ class FramaVerify:
         finally:
             try:
                 os.remove(temp_file_path)
-                print(f"Deleted temporary file at {temp_file_path}")
             except Exception as cleanup_error:
                 print(f"Could not delete temporary file: {cleanup_error}")
 
 if __name__ == "__main__":
     obj = FramaVerify()
     code = """
+            ```c
             int main() {
                 int i=0,n;
                 assume(0 <= n);
@@ -44,6 +56,7 @@ if __name__ == "__main__":
                 }
                 assert(i == n);
             }
+```
             """
 
     analysis_output = obj.execute_frama_c_analysis(code)

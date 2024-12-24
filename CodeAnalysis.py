@@ -1,7 +1,9 @@
 import io, sys
+import json
 import textwrap
+import re
+
 from pycparser import c_parser, c_ast
-from datetime import datetime
 from InMemoryCRUD import InMemoryCRUD
 from QueryLLM import QueryLLM
 from FramaCheck import FramaVerify
@@ -64,32 +66,43 @@ if __name__ == "__main__":
 
     an_obj = CodeAnalysis()
     code_info = an_obj.extract_loops(textwrap.dedent(code))
-    print("code_info", code_info)
     code_info_serialized = str(code_info[0])
     print("code_info_serialized:", code_info_serialized)
 
-    # call to LLM for inv generation
     llm_obj = QueryLLM()
     response = llm_obj.generate_invariant(code)
     print(response.text)
 
-    code_with_invariant = """
-            int main() {
-                int i=0,n;
-                assume(0 <= n);
-                /*@ loop invariant i <= n; */
-                while(i < n) {
-                    i++;
-                }
-                assert(i == n);
-            }
-            """
-
     code_with_invariant = response.text
-    
-    # # save to buffer and invoke FramaC check
-    # frama_obj = FramaVerify()
-    # frama_obj.execute_frama_c_analysis(code_with_invariant)
+    invariant_pattern = r"/\*@ loop invariant (.+?); \*/"
+    match = re.search(invariant_pattern, code_with_invariant)
+
+    if match:
+        loop_invariant = match.group(1)
+    else:
+        loop_invariant = None
+
+    invariants = [
+        {
+            "loop_invariant": loop_invariant
+        }
+    ]
+
+    print("JSON Dump of Invariant:", json.dumps(invariants, indent=4))
+    analysis_output = FramaVerify().execute_frama_c_analysis(code)
+
+    if analysis_output:
+        print("Analysis Output:\n")
+        print(analysis_output)
+
+        if "[eva:alarm]" in analysis_output:
+            print("\nDetected Alarms:")
+            for line in analysis_output.splitlines():
+                if "[eva:alarm]" in line:
+                    print(line)
+
+    # parse frama output and if all good, then invoke storage, else sort in valid and invalid categories
+    # first, only implememnt valid
 
     # Save to Redis
     # metadata = {
