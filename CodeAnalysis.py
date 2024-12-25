@@ -54,14 +54,15 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
 if __name__ == "__main__":
     code = """
-            int main() {
-                int i=0,n;
-                assume(0 <= n);
-                while(i < n) {
-                    i++;
-                }
-                assert(i == n);
-            }
+int main() {
+    int n = 10, sum = 0;
+
+    for (int i = 0; i < n; i++) {
+        sum += i;
+    }
+    
+    return 0;
+}  
             """
 
     an_obj = CodeAnalysis()
@@ -89,17 +90,11 @@ if __name__ == "__main__":
     ]
 
     print("JSON Dump of Invariant:", json.dumps(invariants, indent=4))
-    analysis_output = FramaVerify().execute_frama_c_analysis(code)
+    analysis_output = FramaVerify().execute_frama_c_analysis(code_with_invariant)
 
     if analysis_output:
         print("Analysis Output:\n")
         print(analysis_output)
-
-        if "[eva:alarm]" in analysis_output:
-            print("\nDetected Alarms:")
-            for line in analysis_output.splitlines():
-                if "[eva:alarm]" in line:
-                    print(line)
 
     # parse frama output and if all good, then invoke storage, else sort in valid and invalid categories
     # first, only implememnt valid

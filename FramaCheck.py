@@ -9,12 +9,12 @@ class FramaVerify:
     def clean_code(self, code):
         lines = code.strip().splitlines()
 
-        if lines[0].startswith("```"):  # Remove opening ``` line
+        if lines[0].startswith("```"):
             lines = lines[1:]
-        if lines[-1].startswith("```"):  # Remove closing ``` line
+        if lines[-1].startswith("```"):
             lines = lines[:-1]
 
-        return "\n".join(lines)  # Recombine the cleaned lines
+        return "\n".join(lines)
 
     def execute_frama_c_analysis(self, code):
         code = self.clean_code(code)
@@ -29,13 +29,14 @@ class FramaVerify:
             subprocess.run(copy_command, check=True)
             chmod_command = ["docker", "exec", "--user", "root", self.container_id, "chmod", "644", self.container_file_path]
             subprocess.run(chmod_command, check=True)
+
             exec_command = ["docker", "exec", "-it", self.container_id, "frama-c", "-eva", self.container_file_path]
 
             # exec_command = ["docker", "exec", self.container_id, "frama-c",
             #                 "-wp",
             #                 self.container_file_path,  self.container_file_path]
             return subprocess.run(exec_command, check=True, text=True, capture_output=True).stdout
-        except subprocess.CalledProcessError as e:
+        except Exception as e:
             print(f"An error occurred: {e}")
         finally:
             try:
@@ -45,28 +46,29 @@ class FramaVerify:
 
 if __name__ == "__main__":
     obj = FramaVerify()
-    code = """
-            ```c
-            int main() {
-                int i=0,n;
-                assume(0 <= n);
-                /*@ loop invariant i <= n; */
-                while(i < n) {
-                    i++;
-                }
-                assert(i == n);
-            }
+    code1 = r"""
+```c
+
+int main() {
+    int n = 10, sum = 0;
+
+    /*@
+        loop invariant 0 <= i <= n;
+        loop invariant sum == (i * (i - 1)) / 2;
+        loop invariant sum >= 0;
+        loop variant n - i;
+    */
+    for (int i = 0; i < n; i++) {
+        sum += i;
+    }
+
+    return 0;
+}
 ```
             """
 
-    analysis_output = obj.execute_frama_c_analysis(code)
+    analysis_output = obj.execute_frama_c_analysis(code1)
 
     if analysis_output:
         print("Analysis Output:\n")
         print(analysis_output)
-
-        if "[eva:alarm]" in analysis_output:
-            print("\nDetected Alarms:")
-            for line in analysis_output.splitlines():
-                if "[eva:alarm]" in line:
-                    print(line)
