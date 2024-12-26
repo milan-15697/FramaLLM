@@ -52,6 +52,51 @@ class CodeAnalysis(c_ast.NodeVisitor):
         self.visit(ast)
         return self.loops
 
+    def find_single_loop(self, code):
+        patterns = {
+            "for": r"(for\s*\(.*?\)\s*{)",
+            "while": r"(while\s*\(.*?\)\s*{)",
+            "do-while": r"(do\s*{.*?}\s*while\s*\(.*?\)\s*;)"
+        }
+
+        for loop_type, pattern in patterns.items():
+            match = re.search(pattern, code, re.DOTALL)
+            if match:
+                return loop_type, match.group(), match.start(), match.end()
+
+        raise ValueError("No loop found in the input code.")
+
+    def modify_code_with_invariants(self, code, invariant):
+        loop_type, loop, start, end = self.find_single_loop(code)
+
+        invariant_comment = f"/*@ loop invariant {invariant}; */\n"
+
+        if loop_type == "do-while":
+            modified_code = code[:start] + invariant_comment + code[start:]
+        else:
+            modified_code = code[:start] + invariant_comment + code[start:]
+
+        return modified_code
+
+    def parse_multiple_programs_invoke_verifier(self, response, input_code):
+        results = []
+
+        for invariant in json.loads(response.text.replace("'", '"')):
+            modified_program = self.modify_code_with_invariants(input_code, invariant)
+            print("Modified program ", modified_program)
+
+            analysis_output = FramaVerify().execute_frama_c_analysis(modified_program)
+            if "100% of the logical properties reached have been proven" in analysis_output:
+                bool = True
+            else:
+                bool = False
+
+            results.append({"invariant": invariant, "result": analysis_output, "validated": bool})
+
+        return results
+        # return all("100% of the logical properties reached have been proven" in res["result"]
+        #            for res in results if res["result"])
+
 if __name__ == "__main__":
     code = """
 int main() {
@@ -68,36 +113,23 @@ int main() {
     an_obj = CodeAnalysis()
     code_info = an_obj.extract_loops(textwrap.dedent(code))
     code_info_serialized = str(code_info[0])
-    print("code_info_serialized:", code_info_serialized)
 
-    llm_obj = QueryLLM()
-    response = llm_obj.generate_invariant(code)
-    print(response.text)
+    response = QueryLLM().generate_invariant(code)
+    print("LLM Response \n", response.text, type(response.text))
 
-    code_with_invariant = response.text
-    invariant_pattern = r"/\*@ loop invariant (.+?); \*/"
-    match = re.search(invariant_pattern, code_with_invariant)
+    result = an_obj.parse_multiple_programs_invoke_verifier(response, code)
 
-    if match:
-        loop_invariant = match.group(1)
+    if any(not res["validated"] for res in result):
+        print("Some invariants failed; conjunction invalid, printing the results")
+        for res in result:
+            print(res["invariant"], res["validated"])
     else:
-        loop_invariant = None
+        print("All invariants together form a valid conjunction.")
 
-    invariants = [
-        {
-            "loop_invariant": loop_invariant
-        }
-    ]
-
-    print("JSON Dump of Invariant:", json.dumps(invariants, indent=4))
-    analysis_output = FramaVerify().execute_frama_c_analysis(code_with_invariant)
-
-    if analysis_output:
-        print("Analysis Output:\n")
-        print(analysis_output)
+    # invoke feedback with all information
 
     # parse frama output and if all good, then invoke storage, else sort in valid and invalid categories
-    # first, only implememnt valid
+    # first, only implement valid
 
     # Save to Redis
     # metadata = {

@@ -18,7 +18,6 @@ class FramaVerify:
 
     def execute_frama_c_analysis(self, code):
         code = self.clean_code(code)
-        print("Clean code", code)
 
         try:
             with tempfile.NamedTemporaryFile(suffix=".c", delete=False) as temp_file:
@@ -31,10 +30,6 @@ class FramaVerify:
             subprocess.run(chmod_command, check=True)
 
             exec_command = ["docker", "exec", "-it", self.container_id, "frama-c", "-eva", self.container_file_path]
-
-            # exec_command = ["docker", "exec", self.container_id, "frama-c",
-            #                 "-wp",
-            #                 self.container_file_path,  self.container_file_path]
             return subprocess.run(exec_command, check=True, text=True, capture_output=True).stdout
         except Exception as e:
             print(f"An error occurred: {e}")
