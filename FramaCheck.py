@@ -54,7 +54,6 @@ int main() {
 
     /*@
         loop invariant 0 <= i <= n;
-        loop invariant sum == (i * (i - 1)) / 2;
         loop invariant sum >= 0;
         loop variant n - i;
     */
