@@ -2,11 +2,14 @@ import io, sys
 import json
 import textwrap
 import re
+from datetime import datetime
 
 from pycparser import c_parser, c_ast
 from InMemoryCRUD import InMemoryCRUD
 from QueryLLM import QueryLLM
 from FramaCheck import FramaVerify
+
+FRAMA_PROVEN_RESPONSE = "100% of the logical properties reached have been proven"
 
 class CodeAnalysis(c_ast.NodeVisitor):
     def __init__(self):
@@ -78,6 +81,11 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
         return modified_code
 
+    def invoke_storage(self, code_info, metadata):
+        db_obj = InMemoryCRUD()
+        db_obj.store_code_data_in_memory("program1", "loop1", "example.c",
+                                         code_info, metadata)
+
     def parse_multiple_programs_invoke_verifier(self, response, input_code):
         results = []
 
@@ -86,43 +94,41 @@ class CodeAnalysis(c_ast.NodeVisitor):
             print("Modified program ", modified_program)
 
             analysis_output = FramaVerify().execute_frama_c_analysis(modified_program)
-            if "100% of the logical properties reached have been proven" in analysis_output:
-                bool = True
-            else:
-                bool = False
 
-            results.append({"invariant": invariant, "result": analysis_output, "validated": bool})
+            if FRAMA_PROVEN_RESPONSE in analysis_output:
+                results.append({"invariant": invariant, "result": analysis_output, "validated": True})
+            else:
+                results.append({"invariant": invariant, "result": analysis_output, "validated": False})
 
         return results
-        # return all("100% of the logical properties reached have been proven" in res["result"]
-        #            for res in results if res["result"])
 
 if __name__ == "__main__":
     code = """
 int main() {
-    int n = 10, sum = 0;
-
-    for (int i = 0; i < n; i++) {
-        sum += i;
+    int x = 0;
+    while (rand() % 2) { 
+        x++;
     }
-    
+    assert(x >= 0); 
     return 0;
-}  
+}
+
             """
 
     an_obj = CodeAnalysis()
     code_info = an_obj.extract_loops(textwrap.dedent(code))
-    code_info_serialized = str(code_info[0])
-
+    # code_info_serialized = str(code_info[0])
+    print("code_info_serialized", code_info, "\n",code_info)
     response = QueryLLM().generate_invariant(code)
     print("LLM Response \n", response.text, type(response.text))
 
     result = an_obj.parse_multiple_programs_invoke_verifier(response, code)
+    # print("Verification Response \n", result)
 
     if any(not res["validated"] for res in result):
         print("Some invariants failed; conjunction invalid, printing the results")
         for res in result:
-            print(res["invariant"], res["validated"])
+            print("Invariant ",res["invariant"], "Validated ", res["validated"])
     else:
         print("All invariants together form a valid conjunction.")
 
@@ -132,20 +138,5 @@ int main() {
     # first, only implement valid
 
     # Save to Redis
-    # metadata = {
-    #     "file_name": "main.c",
-    #     "function_name": "computeSum",
-    #     "ast_hash": "abc123xyz",
-    #     "variable_roles": {"i": "iterator", "sum": "accumulator"},
-    #     "bounds": {"start": 0, "end": 10},
-    # }
-    #
-    # invariants = [
-    #     {"invariant": "0 <= i <= 10", "status": "valid", "feedback": "None", "last_updated": datetime.now().isoformat()},
-    #     {"invariant": "i < 0", "status": "invalid", "feedback": "Fails for i=0", "last_updated": datetime.now().isoformat()},
-    # ]
-    #
-    # db_obj = InMemoryCRUD()
-    # # Store data in Redis
-    # db_obj.store_code_data_in_memory("program1", "loop1", metadata, invariants)
-    # # Log Saved Input
+    # Code AST Metrics?
+    an_obj.invoke_storage(code_info, result)

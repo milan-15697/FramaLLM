@@ -41,7 +41,7 @@ class FramaVerify:
 
 if __name__ == "__main__":
     obj = FramaVerify()
-    code1 = r"""
+    code = r"""
 ```c
 
 int main() {
@@ -61,7 +61,7 @@ int main() {
 ```
             """
 
-    analysis_output = obj.execute_frama_c_analysis(code1)
+    analysis_output = obj.execute_frama_c_analysis(code)
 
     if analysis_output:
         print("Analysis Output:\n")
