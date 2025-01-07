@@ -1,7 +1,9 @@
+import ast
 import io, sys
 import json
 import textwrap
 import re
+import uuid
 from datetime import datetime
 
 from pycparser import c_parser, c_ast
@@ -81,62 +83,82 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
         return modified_code
 
-    def invoke_storage(self, code_info, metadata):
+    def invoke_storage(self, code, code_info_ast, frama_result):
         db_obj = InMemoryCRUD()
-        db_obj.store_code_data_in_memory("program1", "loop1", "example.c",
-                                         code_info, metadata)
+        db_obj.store_code_data_in_memory(uuid.uuid4(), "example.c",
+                                         code, code_info_ast, frama_result)
+
+    def parse_invariants(self, response_text):
+        try:
+            response_text = response_text.strip()
+            if response_text.startswith("```") and response_text.endswith("```"):
+                response_text = response_text[3:-3].strip()
+
+            sanitized_text = response_text.replace("'", '"').strip()
+
+            if not (sanitized_text.startswith("[") and sanitized_text.endswith("]")):
+                sanitized_text = f"[{sanitized_text}]"
+
+            resp = ast.literal_eval(sanitized_text)
+
+            return resp
+        except json.JSONDecodeError as e:
+            print(f"Error decoding JSON: {e}")
+            print(f"Original Response: {response_text}")
+            return []  # Return an empty list on failure
 
     def parse_multiple_programs_invoke_verifier(self, response, input_code):
         results = []
+        response = self.parse_invariants(response)
+        print("sanitized_text", response)
 
-        for invariant in json.loads(response.text.replace("'", '"')):
+        for invariant in response:
             modified_program = self.modify_code_with_invariants(input_code, invariant)
             print("Modified program ", modified_program)
 
             analysis_output = FramaVerify().execute_frama_c_analysis(modified_program)
+            print("Frama OP", analysis_output)
 
-            if FRAMA_PROVEN_RESPONSE in analysis_output:
-                results.append({"invariant": invariant, "result": analysis_output, "validated": True})
-            else:
-                results.append({"invariant": invariant, "result": analysis_output, "validated": False})
+            if analysis_output :
+                if FRAMA_PROVEN_RESPONSE in analysis_output:
+                    results.append({"invariant": invariant, "result": analysis_output, "validated": True})
+                else:
+                    results.append({"invariant": invariant, "result": analysis_output, "validated": False})
 
         return results
 
 if __name__ == "__main__":
     code = """
-int main() {
-    int x = 0;
-    while (rand() % 2) { 
-        x++;
+int sum_natural_numbers(int n) {
+    int sum = 0;
+    int i = 1;
+    while (i <= n) {
+        sum = sum + i;  
+        i = i + 1;      
     }
-    assert(x >= 0); 
-    return 0;
+    return sum;
 }
 
+int main() {
+    int n = 10;
+    return 0;
+}
             """
 
     an_obj = CodeAnalysis()
-    code_info = an_obj.extract_loops(textwrap.dedent(code))
-    # code_info_serialized = str(code_info[0])
-    print("code_info_serialized", code_info, "\n",code_info)
+    code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
+    print("code_info_serialized", code_info_ast)
     response = QueryLLM().generate_invariant(code)
-    print("LLM Response \n", response.text, type(response.text))
+    print("LLM Response ", response.text, type(response.text))
 
-    result = an_obj.parse_multiple_programs_invoke_verifier(response, code)
-    # print("Verification Response \n", result)
+    frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
+    # print("Verification Response \n", frama_result)
 
-    if any(not res["validated"] for res in result):
+    if any(not res["validated"] for res in frama_result):
         print("Some invariants failed; conjunction invalid, printing the results")
-        for res in result:
+        for res in frama_result:
             print("Invariant ",res["invariant"], "Validated ", res["validated"])
     else:
         print("All invariants together form a valid conjunction.")
 
-    # invoke feedback with all information
-
-    # parse frama output and if all good, then invoke storage, else sort in valid and invalid categories
-    # first, only implement valid
-
-    # Save to Redis
-    # Code AST Metrics?
-    an_obj.invoke_storage(code_info, result)
+    an_obj.invoke_storage(code, code_info_ast, frama_result)

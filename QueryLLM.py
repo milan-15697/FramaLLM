@@ -5,7 +5,7 @@ class QueryLLM:
     model = genai.GenerativeModel(model_name='gemini-1.5-flash')
 
     def generate_invariant(self, program):
-        GPT_Prompt = ("Compute simple loop invariants for the annotated loop including [invariant] in the following C code." +
+        GPT_Prompt = ("Compute loop invariants for the annotated loop including [invariant] in the following C code." +
                       " Please use the format of ACSL annotations, keep response limited to a comma-separated array"
                       " of strings of invariants, ['X'] "
                       ) + program
