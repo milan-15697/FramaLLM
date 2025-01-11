@@ -31,8 +31,9 @@ class FramaVerify:
 
             exec_command = ["docker", "exec", "-it", self.container_id, "frama-c", "-eva", self.container_file_path]
             return subprocess.run(exec_command, check=True, text=True, capture_output=True).stdout
-        except Exception as e:
-            print(f"An error occurred: {e}")
+        except Exception as ex:
+            print(f"An exception was caught while analysing via FramaC for \n\n {code} ,\n\n, {ex}")
+            pass
         finally:
             try:
                 os.remove(temp_file_path)
@@ -42,13 +43,28 @@ class FramaVerify:
 if __name__ == "__main__":
     obj = FramaVerify()
     code = r"""
-    int main() {
-        /*@ loop invariant 1 <= i && i <= 6; */
-        for (int i = 1; i <= 5; i++) {
-            printf(i);
-        }
-        return 0;
+extern void abort(void);
+void reach_error() { __assert_fail("0", "eq1.c", 3, "reach_error"); }
+extern unsigned int __VERIFIER_nondet_uint(void);
+
+int main(void) {
+  unsigned int w = __VERIFIER_nondet_uint();
+  unsigned int x = w;
+  unsigned int y = __VERIFIER_nondet_uint();
+  unsigned int z = y;
+
+  /*@ loop invariant y == z && w == x; */
+while (__VERIFIER_nondet_uint()) {
+    if (__VERIFIER_nondet_uint()) {
+      ++w; ++x;
+    } else {
+      --y; --z;
     }
+  }
+
+  return 0;
+}
+
             """
 
     analysis_output = obj.execute_frama_c_analysis(code)

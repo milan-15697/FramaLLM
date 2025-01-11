@@ -10,6 +10,8 @@ from pycparser import c_parser, c_ast
 from InMemoryCRUD import InMemoryCRUD
 from QueryLLM import QueryLLM
 from FramaCheck import FramaVerify
+from CodeComparator import CodeComparator
+# import CodeComparator
 
 FRAMA_PROVEN_RESPONSE = "100% of the logical properties reached have been proven"
 
@@ -116,58 +118,73 @@ class CodeAnalysis(c_ast.NodeVisitor):
             modified_program = self.modify_code_with_invariants(input_code, invariant)
             print("Modified program ", modified_program)
 
-            analysis_output = FramaVerify().execute_frama_c_analysis(modified_program)
-            print("Frama OP", analysis_output)
+            try:
+                analysis_output = FramaVerify().execute_frama_c_analysis(modified_program)
 
-            if analysis_output :
-                if FRAMA_PROVEN_RESPONSE in analysis_output:
-                    results.append({"invariant": invariant, "result": analysis_output, "validated": True})
-                else:
-                    results.append({"invariant": invariant, "result": analysis_output, "validated": False})
-
+                if analysis_output :
+                    if FRAMA_PROVEN_RESPONSE in analysis_output:
+                        results.append({"invariant": invariant, "result": analysis_output, "validated": True})
+                    else:
+                        results.append({"invariant": invariant, "result": analysis_output, "validated": False})
+            except Exception as ex:
+                print(f"An exception was caught while analysing via FramaC for \n\n {modified_program} ,\n\n, {ex}")
+                pass
         return results
 
 if __name__ == "__main__":
     code = """
-int sum_natural_numbers(int n) {
-    int sum = 0;
-    int i = 1;
-    while (i <= n) {
-        sum = sum + i;  
-        i = i + 1;      
-    }
-    return sum;
+void __VERIFIER_assert(int cond) {
+  if (!(cond)) {
+    ERROR: goto ERROR;
+  }
+  return;
+}
+_Bool __VERIFIER_nondet_bool();
+int __VERIFIER_nondet_int();
+
+int x;
+
+void foo() {
+  x--;
 }
 
 int main() {
-    int n = 10;
-    return 0;
+  x=__VERIFIER_nondet_int();
+  while (x > 0) {
+    _Bool c = __VERIFIER_nondet_bool();
+    if(c) foo();
+    else foo();
+  }
+  __VERIFIER_assert(x==0);
 }
             """
-
-    # code = """
-    # int main() {
-    #     for (int i = 1; i <= 5; i++) {
-    #         printf(i);
-    #     }
-    #     return 0;
-    # }
-    #             """
 
     an_obj = CodeAnalysis()
     code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
     print("code_info_serialized", code_info_ast)
+
+    comparator_obj = CodeComparator()
+    # Compare similar AST info
+    comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
+    print("comparator_response \n", comparator_response)
+
+    # if found > 80% accuracy, try validate first and if failure case, call to LLM
+
     response = QueryLLM().generate_invariant(code)
     print("LLM Response ", response.text, type(response.text))
 
     frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
-    # print("Verification Response \n", frama_result)
 
-    if any(not res["validated"] for res in frama_result):
-        print("Some invariants failed; conjunction invalid, printing the results")
-        for res in frama_result:
-            print("Invariant ",res["invariant"], "Validated ", res["validated"])
+    if frama_result and len(frama_result) > 0 :
+        print("Verification Response \n", frama_result)
+
+        if any(not res["validated"] for res in frama_result):
+            print("Some invariants failed; conjunction invalid, printing the results")
+            for res in frama_result:
+                print("Invariant ",res["invariant"], "Validated ", res["validated"])
+        else:
+            print("All invariants together form a valid conjunction.")
+
+        an_obj.invoke_storage(code, code_info_ast, frama_result)
     else:
-        print("All invariants together form a valid conjunction.")
-
-    # an_obj.invoke_storage(code, code_info_ast, frama_result)
+        print("Frama C could not analyse the program", len(frama_result))

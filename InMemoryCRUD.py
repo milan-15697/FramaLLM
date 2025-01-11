@@ -21,6 +21,7 @@ class InMemoryCRUD():
 
         metadata_data = {
             "FILE_REFERENCE": file_name,
+            "UUID": str(program_id),
             "SOURCE_CODE": code,
             "AST_INFORMATION": json.dumps(code_info_serialized),
             "TOTAL_INVARIANTS": total,
