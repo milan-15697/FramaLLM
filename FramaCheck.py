@@ -42,28 +42,13 @@ class FramaVerify:
 if __name__ == "__main__":
     obj = FramaVerify()
     code = r"""
-```c
-int sum_natural_numbers(int n) {
-    int sum = 0;
-    int i = 1;
-    /*@ 
-      loop invariant 1 <= i <= n + 1;
-      loop variant n - i;
-    */
-    while (i <= n) {
-        sum = sum + i;  // Add i to sum
-        i = i + 1;      // Increment i
+    int main() {
+        /*@ loop invariant 1 <= i && i <= 6; */
+        for (int i = 1; i <= 5; i++) {
+            printf(i);
+        }
+        return 0;
     }
-    return sum;
-}
-
-int main() {
-    int n = 10;
-    printf("Sum of first %d natural numbers: %d\n", n, sum_natural_numbers(n));
-    return 0;
-}
-
-```
             """
 
     analysis_output = obj.execute_frama_c_analysis(code)

@@ -145,6 +145,15 @@ int main() {
 }
             """
 
+    # code = """
+    # int main() {
+    #     for (int i = 1; i <= 5; i++) {
+    #         printf(i);
+    #     }
+    #     return 0;
+    # }
+    #             """
+
     an_obj = CodeAnalysis()
     code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
     print("code_info_serialized", code_info_ast)
@@ -161,4 +170,4 @@ int main() {
     else:
         print("All invariants together form a valid conjunction.")
 
-    an_obj.invoke_storage(code, code_info_ast, frama_result)
+    # an_obj.invoke_storage(code, code_info_ast, frama_result)

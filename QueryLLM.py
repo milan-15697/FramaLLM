@@ -5,23 +5,21 @@ class QueryLLM:
     model = genai.GenerativeModel(model_name='gemini-1.5-flash')
 
     def generate_invariant(self, program):
-        GPT_Prompt = ("Compute loop invariants for the annotated loop including [invariant] in the following C code." +
+        GPT_Prompt = ("Compute a loop invariant for the annotated loop including [invariant] in the following C code." +
                       " Please use the format of ACSL annotations, keep response limited to a comma-separated array"
                       " of strings of invariants, ['X'] "
                       ) + program
         return self.model.generate_content(GPT_Prompt)
 
 if __name__ == "__main__":
-    # c_program = """
-    # int main(void) {
-    #   int A[2048];
-    #   int i;
+    code = """
+    int main() {
+        for (int i = 1; i <= 5; i++) {
+            printf(i);
+        }
+        return 0;
+    }
+                """
     #
-    #   for (i = 0; i < 1024; i++) {
-    #     A[i] = i;
-    #   }
-    # }
-    # """
-    # #
-    response = QueryLLM.generate_invariant(QueryLLM().GPT_Prompt)
-    print(response)
+    response = QueryLLM().generate_invariant(code)
+    print(response.text)
