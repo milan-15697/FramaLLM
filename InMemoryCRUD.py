@@ -5,31 +5,44 @@ from datetime import datetime
 class InMemoryCRUD():
     in_memory = redis.Redis(host='localhost', port=6379, decode_responses=True)
 
-    def __init__(self, in_memory):
-        self.in_memory = in_memory
+    def store_code_data_in_memory(self, program_id, file_name, code, code_info_serialized, frama_results):
+        key_program_metadata = f"program:{program_id}:metadata"
+        key_program_invariants = f"program:{program_id}:invariants"
 
-    def store_code_data_in_memory(self, program_id, loop_id, metadata, invariants):
-        key = f"loop:{program_id}:{loop_id}"
-        print("Setting KEY while storing", key)
+        valid = invalid = total = 0
 
-        # Prepare data to store
-        data = {
-            "file_name": metadata["file_name"],
-            "function_name": metadata["function_name"],
-            "ast_hash": metadata["ast_hash"],
-            "variable_roles": json.dumps(metadata["variable_roles"]),
-            "bounds": json.dumps(metadata["bounds"]),
-            "invariants": json.dumps(invariants),  # Store invariants as a JSON string
+        for result in frama_results:
+            if result["validated"] is True:
+                valid += 1
+            elif result["validated"] is False:
+                invalid += 1
+
+            total += 1
+
+        metadata_data = {
+            "FILE_REFERENCE": file_name,
+            "UUID": str(program_id),
+            "SOURCE_CODE": code,
+            "AST_INFORMATION": json.dumps(code_info_serialized),
+            "TOTAL_INVARIANTS": total,
+            "VALID_COUNT": valid,
+            "INVALID_COUNT": invalid
         }
 
-        # Save to Redis
-        self.in_memory.hmset(key, data)
+        self.in_memory.hmset(key_program_metadata, metadata_data)
+
+        for result in frama_results:
+            inv_data = {
+                "INVARIANT": result["invariant"],
+                "VALID": str(result["validated"]),
+            }
+
+            self.in_memory.rpush(key_program_invariants, json.dumps(inv_data))
 
     def get_code_data_in_memory(self, program_id, loop_id):
         key = f"loop:{program_id}:{loop_id}"
         data = self.in_memory.hgetall(key)
 
-        # Parse JSON fields back into Python objects
         data["variable_roles"] = json.loads(data["variable_roles"])
         data["bounds"] = json.loads(data["bounds"])
         data["invariants"] = json.loads(data["invariants"])

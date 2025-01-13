@@ -1,12 +1,19 @@
+import ast
 import io, sys
 import json
 import textwrap
 import re
+import uuid
+from datetime import datetime
 
 from pycparser import c_parser, c_ast
 from InMemoryCRUD import InMemoryCRUD
 from QueryLLM import QueryLLM
 from FramaCheck import FramaVerify
+from CodeComparator import CodeComparator
+# import CodeComparator
+
+FRAMA_PROVEN_RESPONSE = "100% of the logical properties reached have been proven"
 
 class CodeAnalysis(c_ast.NodeVisitor):
     def __init__(self):
@@ -52,73 +59,132 @@ class CodeAnalysis(c_ast.NodeVisitor):
         self.visit(ast)
         return self.loops
 
+    def find_single_loop(self, code):
+        patterns = {
+            "for": r"(for\s*\(.*?\)\s*{)",
+            "while": r"(while\s*\(.*?\)\s*{)",
+            "do-while": r"(do\s*{.*?}\s*while\s*\(.*?\)\s*;)"
+        }
+
+        for loop_type, pattern in patterns.items():
+            match = re.search(pattern, code, re.DOTALL)
+            if match:
+                return loop_type, match.group(), match.start(), match.end()
+
+        raise ValueError("No loop found in the input code.")
+
+    def modify_code_with_invariants(self, code, invariant):
+        loop_type, loop, start, end = self.find_single_loop(code)
+
+        invariant_comment = f"/*@ loop invariant {invariant}; */\n"
+
+        if loop_type == "do-while":
+            modified_code = code[:start] + invariant_comment + code[start:]
+        else:
+            modified_code = code[:start] + invariant_comment + code[start:]
+
+        return modified_code
+
+    def invoke_storage(self, code, code_info_ast, frama_result):
+        db_obj = InMemoryCRUD()
+        db_obj.store_code_data_in_memory(uuid.uuid4(), "example.c",
+                                         code, code_info_ast, frama_result)
+
+    def parse_invariants(self, response_text):
+        try:
+            response_text = response_text.strip()
+            if response_text.startswith("```") and response_text.endswith("```"):
+                response_text = response_text[3:-3].strip()
+
+            sanitized_text = response_text.replace("'", '"').strip()
+
+            if not (sanitized_text.startswith("[") and sanitized_text.endswith("]")):
+                sanitized_text = f"[{sanitized_text}]"
+
+            resp = ast.literal_eval(sanitized_text)
+
+            return resp
+        except json.JSONDecodeError as e:
+            print(f"Error decoding JSON: {e}")
+            print(f"Original Response: {response_text}")
+            return []  # Return an empty list on failure
+
+    def parse_multiple_programs_invoke_verifier(self, response, input_code):
+        results = []
+        response = self.parse_invariants(response)
+        print("sanitized_text", response)
+
+        for invariant in response:
+            modified_program = self.modify_code_with_invariants(input_code, invariant)
+            print("Modified program ", modified_program)
+
+            try:
+                analysis_output = FramaVerify().execute_frama_c_analysis(modified_program)
+
+                if analysis_output :
+                    if FRAMA_PROVEN_RESPONSE in analysis_output:
+                        results.append({"invariant": invariant, "result": analysis_output, "validated": True})
+                    else:
+                        results.append({"invariant": invariant, "result": analysis_output, "validated": False})
+            except Exception as ex:
+                print(f"An exception was caught while analysing via FramaC for \n\n {modified_program} ,\n\n, {ex}")
+                pass
+        return results
+
 if __name__ == "__main__":
     code = """
-            int main() {
-                int i=0,n;
-                assume(0 <= n);
-                while(i < n) {
-                    i++;
-                }
-                assert(i == n);
-            }
+void __VERIFIER_assert(int cond) {
+  if (!(cond)) {
+    ERROR: goto ERROR;
+  }
+  return;
+}
+_Bool __VERIFIER_nondet_bool();
+int __VERIFIER_nondet_int();
+
+int x;
+
+void foo() {
+  x--;
+}
+
+int main() {
+  x=__VERIFIER_nondet_int();
+  while (x > 0) {
+    _Bool c = __VERIFIER_nondet_bool();
+    if(c) foo();
+    else foo();
+  }
+  __VERIFIER_assert(x==0);
+}
             """
 
     an_obj = CodeAnalysis()
-    code_info = an_obj.extract_loops(textwrap.dedent(code))
-    code_info_serialized = str(code_info[0])
-    print("code_info_serialized:", code_info_serialized)
+    code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
+    print("code_info_serialized", code_info_ast)
 
-    llm_obj = QueryLLM()
-    response = llm_obj.generate_invariant(code)
-    print(response.text)
+    comparator_obj = CodeComparator()
+    # Compare similar AST info
+    comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
+    print("comparator_response \n", comparator_response)
 
-    code_with_invariant = response.text
-    invariant_pattern = r"/\*@ loop invariant (.+?); \*/"
-    match = re.search(invariant_pattern, code_with_invariant)
+    # if found > 80% accuracy, try validate first and if failure case, call to LLM
 
-    if match:
-        loop_invariant = match.group(1)
+    response = QueryLLM().generate_invariant(code)
+    print("LLM Response ", response.text, type(response.text))
+
+    frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
+
+    if frama_result and len(frama_result) > 0 :
+        print("Verification Response \n", frama_result)
+
+        if any(not res["validated"] for res in frama_result):
+            print("Some invariants failed; conjunction invalid, printing the results")
+            for res in frama_result:
+                print("Invariant ",res["invariant"], "Validated ", res["validated"])
+        else:
+            print("All invariants together form a valid conjunction.")
+
+        an_obj.invoke_storage(code, code_info_ast, frama_result)
     else:
-        loop_invariant = None
-
-    invariants = [
-        {
-            "loop_invariant": loop_invariant
-        }
-    ]
-
-    print("JSON Dump of Invariant:", json.dumps(invariants, indent=4))
-    analysis_output = FramaVerify().execute_frama_c_analysis(code)
-
-    if analysis_output:
-        print("Analysis Output:\n")
-        print(analysis_output)
-
-        if "[eva:alarm]" in analysis_output:
-            print("\nDetected Alarms:")
-            for line in analysis_output.splitlines():
-                if "[eva:alarm]" in line:
-                    print(line)
-
-    # parse frama output and if all good, then invoke storage, else sort in valid and invalid categories
-    # first, only implememnt valid
-
-    # Save to Redis
-    # metadata = {
-    #     "file_name": "main.c",
-    #     "function_name": "computeSum",
-    #     "ast_hash": "abc123xyz",
-    #     "variable_roles": {"i": "iterator", "sum": "accumulator"},
-    #     "bounds": {"start": 0, "end": 10},
-    # }
-    #
-    # invariants = [
-    #     {"invariant": "0 <= i <= 10", "status": "valid", "feedback": "None", "last_updated": datetime.now().isoformat()},
-    #     {"invariant": "i < 0", "status": "invalid", "feedback": "Fails for i=0", "last_updated": datetime.now().isoformat()},
-    # ]
-    #
-    # db_obj = InMemoryCRUD()
-    # # Store data in Redis
-    # db_obj.store_code_data_in_memory("program1", "loop1", metadata, invariants)
-    # # Log Saved Input
+        print("Frama C could not analyse the program", len(frama_result))
