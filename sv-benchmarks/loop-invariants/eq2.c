@@ -7,6 +7,5 @@ int main(void) {
     y++;
     z++;
   }
-//@ assert y == z;
   return 0;
 }

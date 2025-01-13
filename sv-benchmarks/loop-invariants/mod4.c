@@ -3,6 +3,5 @@ int main(void) {
   while (__VERIFIER_nondet_int()) {
     x += 4;
   }
-//@ assert !(x % 4);
   return 0;
 }

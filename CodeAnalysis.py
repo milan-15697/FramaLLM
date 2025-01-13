@@ -1,11 +1,14 @@
 import ast
+import os
 import io, sys
 import json
 import textwrap
 import re
+import time
 import uuid
 from datetime import datetime
 
+import redis
 from pycparser import c_parser, c_ast
 from InMemoryCRUD import InMemoryCRUD
 from QueryLLM import QueryLLM
@@ -14,6 +17,8 @@ from CodeComparator import CodeComparator
 # import CodeComparator
 
 FRAMA_PROVEN_RESPONSE = "100% of the logical properties reached have been proven"
+in_memory = redis.Redis(host='localhost', port=6379, decode_responses=True)
+
 
 class CodeAnalysis(c_ast.NodeVisitor):
     def __init__(self):
@@ -85,22 +90,23 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
         return modified_code
 
-    def invoke_storage(self, code, code_info_ast, frama_result):
+    def invoke_storage(self, filename, code, code_info_ast, frama_result):
         db_obj = InMemoryCRUD()
-        db_obj.store_code_data_in_memory(uuid.uuid4(), "example.c",
+        db_obj.store_code_data_in_memory(uuid.uuid4(), filename,
                                          code, code_info_ast, frama_result)
 
     def parse_invariants(self, response_text):
         try:
             response_text = response_text.strip()
             if response_text.startswith("```") and response_text.endswith("```"):
-                response_text = response_text[3:-3].strip()
+                response_text = response_text[10:-3].strip()
 
             sanitized_text = response_text.replace("'", '"').strip()
 
             if not (sanitized_text.startswith("[") and sanitized_text.endswith("]")):
                 sanitized_text = f"[{sanitized_text}]"
 
+            print("SANITIZED: ", sanitized_text, type(sanitized_text))
             resp = ast.literal_eval(sanitized_text)
 
             return resp
@@ -111,15 +117,15 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
     def parse_multiple_programs_invoke_verifier(self, response, input_code):
         results = []
+        frama_obj = FramaVerify()
         response = self.parse_invariants(response)
         print("sanitized_text", response)
 
         for invariant in response:
-            modified_program = self.modify_code_with_invariants(input_code, invariant)
-            print("Modified program ", modified_program)
-
             try:
-                analysis_output = FramaVerify().execute_frama_c_analysis(modified_program)
+                modified_program = self.modify_code_with_invariants(input_code, invariant)
+                print("Modified program ", modified_program)
+                analysis_output = frama_obj.execute_frama_c_analysis(modified_program)
 
                 if analysis_output :
                     if FRAMA_PROVEN_RESPONSE in analysis_output:
@@ -127,9 +133,16 @@ class CodeAnalysis(c_ast.NodeVisitor):
                     else:
                         results.append({"invariant": invariant, "result": analysis_output, "validated": False})
             except Exception as ex:
-                print(f"An exception was caught while analysing via FramaC for \n\n {modified_program} ,\n\n, {ex}")
+                print(f"An exception was caught while analysing via FramaC: {ex}")
                 pass
         return results
+
+    def is_file_processed(self, file_name):
+        for key in in_memory.scan_iter():
+            metadata = in_memory.hgetall(key)
+            if metadata and metadata.get(b"FILE_REFERENCE", b"").decode() == file_name:
+                return True
+        return False
 
 if __name__ == "__main__":
     code = """
@@ -158,33 +171,67 @@ int main() {
   __VERIFIER_assert(x==0);
 }
             """
-
+    # folder_path = "sv-benchmarks/loop-invariants"
+    folder_path = "sv-benchmarks/loop-zilu-0-10"
     an_obj = CodeAnalysis()
-    code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
-    print("code_info_serialized", code_info_ast)
-
     comparator_obj = CodeComparator()
-    # Compare similar AST info
-    comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
-    print("comparator_response \n", comparator_response)
+    llm_obj = QueryLLM()
 
-    # if found > 80% accuracy, try validate first and if failure case, call to LLM
+    for filename in os.listdir(folder_path):
+        if filename.endswith(".c"):
+            file_path = os.path.join(folder_path, filename)
+            with open(file_path, "r") as f:
+                code = f.read()
+                print(f"File: {filename}")
 
-    response = QueryLLM().generate_invariant(code)
-    print("LLM Response ", response.text, type(response.text))
+                # if is_file_processed(filename):
+                #     print(f"Skipping {filename} as it is already processed.")
+                #     continue
 
-    frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
+                code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
+                print("code_info_serialized", code_info_ast)
 
-    if frama_result and len(frama_result) > 0 :
-        print("Verification Response \n", frama_result)
+                # Compare similar AST info
+                comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
+                print("comparator_response MAX SCORE \n", comparator_response)
 
-        if any(not res["validated"] for res in frama_result):
-            print("Some invariants failed; conjunction invalid, printing the results")
-            for res in frama_result:
-                print("Invariant ",res["invariant"], "Validated ", res["validated"])
-        else:
-            print("All invariants together form a valid conjunction.")
+                # if found > 80% accuracy, try validate first and if failure case, call to LLM
 
-        an_obj.invoke_storage(code, code_info_ast, frama_result)
-    else:
-        print("Frama C could not analyse the program", len(frama_result))
+                response = llm_obj.generate_invariant(code)
+                print("LLM Response ", response.text, type(response.text))
+
+                frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
+                an_obj.invoke_storage(filename, code, code_info_ast, frama_result)
+
+                if frama_result and len(frama_result) > 0 :
+                    print("Verification Response \n", frama_result)
+
+                    if any(not res["validated"] for res in frama_result):
+                        print("Some invariants failed; conjunction invalid, printing the results")
+                        time.sleep(5)
+
+                        valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
+                        invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
+
+                        payload = {
+                            "code": code,  # Include the code only once
+                            "valid_invariants": valid_invariants,
+                            "invalid_invariants": invalid_invariants,
+                            "ast_information": code_info_ast
+                        }
+
+                        print("Querying LLM again ", payload)
+
+                        response = llm_obj.generate_prompt_second(payload)
+                        print("Zweiter Response von LLM: ", response.text)
+                        frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
+                        print("Verification Response \n", frama_result)
+                    else:
+                        print("All invariants together form a valid conjunction.")
+
+                    an_obj.invoke_storage(filename, code, code_info_ast, frama_result)
+                else:
+                    print("Frama C could not analyse the program or no result generated", len(frama_result))
+
+                print("=" * 50)
+                time.sleep(10)
