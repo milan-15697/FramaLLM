@@ -1,9 +1,13 @@
 import json
 
 import google.generativeai as genai
+from dotenv import load_dotenv
+import os
+# Load the .env file
+load_dotenv()
 
 class QueryLLM:
-    genai.configure(api_key="AIzaSyD1xpAuq4Naer14PysNU3wwUW3mUzub9nM")
+    genai.configure(api_key=os.getenv("API_KEY"))
     model = genai.GenerativeModel(model_name='gemini-1.5-flash')
 
     def generate_invariant(self, program):
@@ -55,8 +59,8 @@ int main() {
     valid = """{ "INVARIANT": "s <= 65025", "VALID": "True" }"""
     invalid = """{ "INVARIANT": "i <= n", "VALID": "False" }"""
     llm_obj = QueryLLM()
-    # response = llm_obj.generate_invariant(code)
-    # print(response.text)
-
-    response = llm_obj.generate_prompt_second(code, invalid, valid, ast)
+    response = llm_obj.generate_invariant(code)
     print(response.text)
+
+    # response = llm_obj.generate_prompt_second(code, invalid, valid, ast)
+    # print(response.text)
