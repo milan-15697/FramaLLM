@@ -7,7 +7,6 @@ class CodeComparator(c_ast.NodeVisitor):
     in_memory = redis.Redis(host='localhost', port=6379, decode_responses=True)
 
     def calculate_similarity(self, codeA, codeB):
-        # print("CodeA", codeA, type(codeA), "\n CodeB", codeB, type(codeB))
         return SequenceMatcher(None, codeA, codeB).ratio()
 
     def similarity_lookup_and_compare(self, code_under_check_serialized):
@@ -20,7 +19,6 @@ class CodeComparator(c_ast.NodeVisitor):
         similarities = []
         for program in programs_in_memory:
             stored_ast = program['AST_INFORMATION']
-            # print("Ast info", stored_ast[0])
             score = self.calculate_similarity(json.dumps(code_under_check_serialized), stored_ast)
             print("Score Sequence Matcher", score)
             similarities.append((program['UUID'],program['FILE_REFERENCE'] , score))

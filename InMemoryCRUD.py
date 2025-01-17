@@ -48,26 +48,35 @@ class InMemoryCRUD():
         data["invariants"] = json.loads(data["invariants"])
         return data
 
+    def fetch_all_keys(self):
+        cursor = 0
+        all_keys = []
+
+        while True:
+            # Fetch keys using SCAN
+            cursor, partial_keys = self.in_memory.scan(cursor=cursor, match="program:*:metadata")
+            all_keys.extend(partial_keys)  # Add retrieved keys to the list
+
+            if cursor == 0:  # SCAN returns cursor 0 when iteration is complete
+                break
+
+        return all_keys
+
+    def is_file_processed(self, file_name):
+        try:
+            keys = self.fetch_all_keys()
+
+            if len(keys) == 0 :
+                return
+
+            for key in keys:
+                if file_name == self.in_memory.hget(key, 'FILE_REFERENCE') :
+                    return True
+        except Exception as ex :
+            print(ex)
+            pass
+
 if __name__ == "__main__":
-
-    metadata = {
-        "file_name": "main.c",
-        "function_name": "computeSum",
-        "ast_hash": "abc123xyz",
-        "variable_roles": {"i": "iterator", "sum": "accumulator"},
-        "bounds": {"start": 0, "end": 10},
-    }
-
-    invariants = [
-        {"invariant": "0 <= i <= 10", "status": "valid", "feedback": "None", "last_updated": datetime.now().isoformat()},
-        {"invariant": "i < 0", "status": "invalid", "feedback": "Fails for i=0", "last_updated": datetime.now().isoformat()},
-    ]
-
     db_obj = InMemoryCRUD()
-    # Store data in Redis
-    db_obj.store_code_data_in_memory("program1", "loop1", metadata, invariants)
-
-    # Retrieve data from Redis
-    loop_data = db_obj.get_code_data_in_memory("program1", "loop1")
-    print("Retrieved Loop Data:")
-    print(json.dumps(loop_data, indent=4))
+    print(db_obj.is_file_processed("main.c"))
+    print(db_obj.is_file_processed("benchmark08_conjunctive.c"))

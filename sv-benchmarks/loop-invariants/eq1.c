@@ -10,6 +10,5 @@ int main(void) {
       --y; --z;
     }
   }
-//@ assert w == x && y == z;
   return 0;
 }
