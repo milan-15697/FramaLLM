@@ -55,13 +55,9 @@ TBD
 ### Installation
 ```bash
 # Clone the repository
-git clone https://github.com/milan-15697/FramaLLM.git
 
 # Navigate to the project directory
-cd FramaLLM
 
 # Install dependencies
-pip install -r requirements.txt
 
 # Run main program, alter path to dataset before accordingly
-python CodeAnalysis.py
