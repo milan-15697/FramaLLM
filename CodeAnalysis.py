@@ -157,7 +157,6 @@ if __name__ == "__main__":
                 code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
                 print("code_info_serialized", code_info_ast)
 
-                # Compare similar AST info
                 comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
                 print("comparator_response MAX SCORE \n", comparator_response)
 
