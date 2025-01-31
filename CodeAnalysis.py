@@ -7,7 +7,7 @@ import re
 import time
 import uuid
 from datetime import datetime
-
+import argparse
 import redis
 from pycparser import c_parser, c_ast
 from InMemoryCRUD import InMemoryCRUD
@@ -136,6 +136,21 @@ class CodeAnalysis(c_ast.NodeVisitor):
         return results
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="LLM-Based Invariant Generation with Optional Caching")
+    parser.add_argument(
+        "--use-cache",
+        action="store_true",  # This makes it a boolean flag (True if provided, False otherwise)
+        help="Enable caching for faster invariant retrieval."
+    )
+
+    parser.add_argument(
+        "--use-ast-info",
+        action="store_true",  # This makes it a boolean flag (True if provided, False otherwise)
+        help="Specify the directory to store/retrieve cached invariants."
+    )
+
+    args = parser.parse_args()
+
     folder_path = "sv-benchmarks/loop-invariants-1"
     # folder_path = "sv-benchmarks/loop-zilu-0-10"
     an_obj = CodeAnalysis()
@@ -150,15 +165,17 @@ if __name__ == "__main__":
                 code = f.read()
                 print(f"File: {filename}")
 
-                if db_obj.is_file_processed(filename):
+
+                if args.use_cache and db_obj.is_file_processed(filename):
                     print(f"Skipping {filename} as it is already processed.")
                     continue
 
                 code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
                 print("code_info_serialized", code_info_ast)
 
-                comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
-                print("comparator_response MAX SCORE \n", comparator_response)
+                if args.use_cache :
+                    comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
+                    print("comparator_response MAX SCORE \n", comparator_response)
 
                 # if found > 80% accuracy, try validate first and if failure case, call to LLM
 
@@ -184,16 +201,17 @@ if __name__ == "__main__":
                             "ast_information": code_info_ast
                         }
 
-                        # print("Querying LLM again ", payload)
+                        print("Querying LLM again ", payload)
 
-                        # response = llm_obj.generate_prompt_second(payload)
-                        # print("Zweiter Response von LLM: ", response.text)
-                        # frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
-                        # print("Verification Response \n", frama_result)
+                        response = llm_obj.generate_prompt_second(payload)
+                        print("Zweiter Response von LLM: ", response.text)
+                        frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
+                        print("Verification Response \n", frama_result)
                     else:
                         print("All invariants together form a valid conjunction.")
 
-                    an_obj.invoke_storage(filename, code, code_info_ast, frama_result)
+                    if args.use_ast_info :
+                        an_obj.invoke_storage(filename, code, code_info_ast, frama_result)
                 else:
                     print("Frama C could not analyse the program or no result generated", len(frama_result))
 
