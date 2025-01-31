@@ -149,10 +149,16 @@ if __name__ == "__main__":
         help="Specify the directory to store/retrieve cached invariants."
     )
 
+    parser.add_argument(
+        "--allow-query-again",
+        action="store_true",  # This makes it a boolean flag (True if provided, False otherwise)
+        help="Specify the directory to store/retrieve cached invariants."
+    )
+
     args = parser.parse_args()
 
-    folder_path = "sv-benchmarks/loop-invariants-1"
-    # folder_path = "sv-benchmarks/loop-zilu-0-10"
+    # folder_path = "sv-benchmarks/loop-invariants-1"
+    folder_path = "sv-benchmarks/loop-zilu-0-10"
     an_obj = CodeAnalysis()
     comparator_obj = CodeComparator()
     llm_obj = QueryLLM()
@@ -170,8 +176,9 @@ if __name__ == "__main__":
                     print(f"Skipping {filename} as it is already processed.")
                     continue
 
-                code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
-                print("code_info_serialized", code_info_ast)
+                if args.use_ast_info :
+                    code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
+                    print("code_info_serialized", code_info_ast)
 
                 if args.use_cache :
                     comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
@@ -194,23 +201,23 @@ if __name__ == "__main__":
                         valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
                         invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
 
-                        payload = {
-                            "code": code,  # Include the code only once
-                            "valid_invariants": valid_invariants,
-                            "invalid_invariants": invalid_invariants,
-                            "ast_information": code_info_ast
-                        }
+                        if args.allow_query_again :
+                            payload = {
+                                "code": code,  # Include the code only once
+                                "valid_invariants": valid_invariants,
+                                "invalid_invariants": invalid_invariants,
+                                "ast_information": code_info_ast
+                            }
 
-                        print("Querying LLM again ", payload)
-
-                        response = llm_obj.generate_prompt_second(payload)
-                        print("Zweiter Response von LLM: ", response.text)
-                        frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
-                        print("Verification Response \n", frama_result)
+                            print("Querying LLM again ", payload)
+                            response = llm_obj.generate_prompt_second(payload)
+                            print("Zweiter Response von LLM: ", response.text)
+                            frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
+                            print("Verification Response \n", frama_result)
                     else:
                         print("All invariants together form a valid conjunction.")
 
-                    if args.use_ast_info :
+                    if args.use_cache :
                         an_obj.invoke_storage(filename, code, code_info_ast, frama_result)
                 else:
                     print("Frama C could not analyse the program or no result generated", len(frama_result))
