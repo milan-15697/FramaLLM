@@ -139,20 +139,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="LLM-Based Invariant Generation with Optional Caching")
     parser.add_argument(
         "--use-cache",
-        action="store_true",  # This makes it a boolean flag (True if provided, False otherwise)
+        action="store_true",
         help="Enable caching for faster invariant retrieval."
     )
 
     parser.add_argument(
         "--use-ast-info",
-        action="store_true",  # This makes it a boolean flag (True if provided, False otherwise)
-        help="Specify the directory to store/retrieve cached invariants."
+        action="store_true",
+        help="Enable storing invariants in in-memory cache."
     )
 
     parser.add_argument(
         "--allow-query-again",
-        action="store_true",  # This makes it a boolean flag (True if provided, False otherwise)
-        help="Specify the directory to store/retrieve cached invariants."
+        action="store_true",
+        help="Allow further iteration to LLM"
     )
 
     args = parser.parse_args()
