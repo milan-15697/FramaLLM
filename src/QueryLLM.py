@@ -21,7 +21,17 @@ class QueryLLM:
     model = genai.GenerativeModel(model_name='gemini-1.5-flash')
 
     def generate_invariant(self, program, code_info_ast=None, max_similarity_score_inv=None):
-        if code_info_ast :
+        if code_info_ast and max_similarity_score_inv :
+            FINAL_GPT_PROMPT = (BASE_PROMPT + program
+                                + " \nAlso take the below AST information of the code in account for better invariants calculation\n"
+                                + json.dumps(code_info_ast)
+                                + " \nAlso take the below invariant information in account for better invariants calculation. "
+                                  "The invariant belongs to a different C program which has the highest matching similarity"
+                                  " with the current program in terms of AST information & Sequence Matching approach.\n"
+                                + " other invariants " + json.dumps(max_similarity_score_inv[1])
+                                + " and other C program " + json.dumps(max_similarity_score_inv[2])
+                                )
+        elif code_info_ast :
             FINAL_GPT_PROMPT = (BASE_PROMPT + program
                           + " \n\n Also take the below AST information of the code in account for better invariants calculation\n"
                           + json.dumps(code_info_ast))
@@ -33,15 +43,6 @@ class QueryLLM:
                               " with the current program in terms of AST information & Sequence Matching approach."
                             "You will find second program and its AST information along with invariants.\n"
                           + json.dumps(max_similarity_score_inv))
-
-        elif code_info_ast and max_similarity_score_inv :
-            FINAL_GPT_PROMPT = (BASE_PROMPT + program
-                          + " \nAlso take the below AST information of the code in account for better invariants calculation\n"
-                          + code_info_ast
-                          + " \nAlso take the below invariant information in account for better invariants calculation. "
-                                "The invariant belongs to a different C program which has the highest matching similarity"
-                                " with the current program in terms of AST information & Sequence Matching approach.\n"
-                          + max_similarity_score_inv)
         else :
             FINAL_GPT_PROMPT = BASE_PROMPT + program
 

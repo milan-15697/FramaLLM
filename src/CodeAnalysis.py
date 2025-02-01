@@ -192,13 +192,15 @@ class CodeAnalysis(c_ast.NodeVisitor):
             frama_result = self.parse_multiple_programs_invoke_verifier(self.llm_response, code)
 
             if frama_result and len(frama_result) > 0:
-                print("Verification Response \n", frama_result)
+                # print("Verification Response \n", frama_result)
 
                 if any(not res["validated"] for res in frama_result):
                     print("Some invariants failed; conjunction invalid, printing the results")
 
                     valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
                     invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
+                    print("Valid Invariants: ", valid_invariants)
+                    print("Invalid Invariants: ", invalid_invariants)
 
                     if args.allow_query_again:
                         payload = {
@@ -215,9 +217,11 @@ class CodeAnalysis(c_ast.NodeVisitor):
                         print("Verification Response \n", frama_result)
                 else:
                     print("All invariants together form a valid conjunction.")
+                    valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
+                    print("Valid Invariants: ", valid_invariants)
 
-                if args.use_cache or args.use_ast_info :
-                    self.invoke_storage(filename, code, code_info_ast, frama_result)
+                # if args.use_cache or args.use_ast_info :
+                #     self.invoke_storage(filename, code, code_info_ast, frama_result)
             else:
                 print("Frama C could not analyse the program or no result generated", len(frama_result))
 
