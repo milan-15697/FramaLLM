@@ -2,31 +2,36 @@ import json
 from pycparser import c_ast
 from difflib import SequenceMatcher
 import redis
+from InMemoryCRUD import InMemoryCRUD
 
 class CodeComparator(c_ast.NodeVisitor):
-    in_memory = redis.Redis(host='localhost', port=6379, decode_responses=True)
+    # in_memory = redis.Redis(host='localhost', port=6379, decode_responses=True)
+    in_memory_obj = InMemoryCRUD()
 
     def calculate_similarity(self, codeA, codeB):
         return SequenceMatcher(None, codeA, codeB).ratio()
 
     def similarity_lookup_and_compare(self, code_under_check_serialized):
-        keys = self.in_memory.scan(match="program:*:metadata")[1]
-        programs_in_memory = [self.in_memory.hgetall(key) for key in keys]
-
-        if len(programs_in_memory) == 0 :
+        keys = self.in_memory_obj.fetch_all_keys()
+        if len(keys) == 0:
             return
 
+        programs_in_memory = [self.in_memory_obj.in_memory.hgetall(key) for key in keys]
+        # print("Programs in Memory", programs_in_memory)
         similarities = []
         for program in programs_in_memory:
             stored_ast = program['AST_INFORMATION']
             score = self.calculate_similarity(json.dumps(code_under_check_serialized), stored_ast)
-            print("Score Sequence Matcher", score)
             similarities.append((program['UUID'],program['FILE_REFERENCE'] , score))
 
-        # Sort by similarity score
-        similarities.sort(key=lambda x: x[1], reverse=True)
-        print("Similar Code List", similarities)
-        return similarities[0]
+        print("Max Similarity", max(similarities, key=lambda x: x[2]))
+
+        k_md = "program:"+ max(similarities, key=lambda x: x[2])[0] + ":metadata"
+        k_inv = "program:"+ max(similarities, key=lambda x: x[2])[0] + ":invariants"
+
+        invariants = self.in_memory_obj.in_memory.lrange(k_inv, 0, -1)
+        metadata = self.in_memory_obj.in_memory.hgetall(k_md)
+        return (max(similarities, key=lambda x: x[2]), invariants, metadata)
 
 if __name__ == "__main__":
     comp_obj = CodeComparator()

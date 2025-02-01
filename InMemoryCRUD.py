@@ -53,18 +53,17 @@ class InMemoryCRUD():
         all_keys = []
 
         while True:
-            # Fetch keys using SCAN
             cursor, partial_keys = self.in_memory.scan(cursor=cursor, match="program:*:metadata")
-            all_keys.extend(partial_keys)  # Add retrieved keys to the list
+            all_keys.extend(partial_keys)
 
-            if cursor == 0:  # SCAN returns cursor 0 when iteration is complete
+            if cursor == 0:
                 break
 
         return all_keys
 
     def is_file_processed(self, file_name):
         try:
-            keys = self.fetch_all_keys()
+            keys = self.fetch_all_keys("program:*:metadata")
 
             if len(keys) == 0 :
                 return

@@ -20,6 +20,7 @@ in_memory = redis.Redis(host='localhost', port=6379, decode_responses=True)
 
 
 class CodeAnalysis(c_ast.NodeVisitor):
+    llm_response = None
     def __init__(self):
         self.loops = []
 
@@ -135,6 +136,18 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 pass
         return results
 
+    def call_LLM(self, code, code_info_ast=None, comparator_response=None) :
+        if code_info_ast and comparator_response :
+            response = llm_obj.generate_invariant(code, code_info_ast, comparator_response)
+        elif code_info_ast :
+            response = llm_obj.generate_invariant(code, code_info_ast)
+        elif comparator_response :
+            response = llm_obj.generate_invariant(code, None, comparator_response)
+        else :
+            response = llm_obj.generate_invariant(code)
+
+        self.llm_response = response.text
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="LLM-Based Invariant Generation with Optional Caching")
     parser.add_argument(
@@ -176,21 +189,35 @@ if __name__ == "__main__":
                     print(f"Skipping {filename} as it is already processed.")
                     continue
 
-                if args.use_ast_info :
+                elif args.use_ast_info :
+                    code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
+                    print("code_info_serialized", code_info_ast)
+                    an_obj.call_LLM(code, code_info_ast)
+
+                elif args.use_cache :
+                    code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
+                    print("code_info_serialized", code_info_ast)
+                    comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
+                    # if found > 80% accuracy, try validate first and if failure case, call to LLM
+                    # fetch the target program and invariants
+
+                    print("comparator_response \n", comparator_response)
+                    an_obj.call_LLM(code, None, comparator_response)
+
+                elif args.use_ast_info and args.use_cache :
                     code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
                     print("code_info_serialized", code_info_ast)
 
-                if args.use_cache :
                     comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
                     print("comparator_response MAX SCORE \n", comparator_response)
+                    an_obj.call_LLM(code, code_info_ast, comparator_response)
 
-                # if found > 80% accuracy, try validate first and if failure case, call to LLM
+                else :
+                    an_obj.call_LLM(code)
 
-                response = llm_obj.generate_invariant(code)
-                print("LLM Response ", response.text, type(response.text))
+                print("LLM Response ", an_obj.llm_response)
 
-                frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
-                # an_obj.invoke_storage(filename, code, code_info_ast, frama_result)
+                frama_result = an_obj.parse_multiple_programs_invoke_verifier(an_obj.llm_response, code)
 
                 if frama_result and len(frama_result) > 0 :
                     print("Verification Response \n", frama_result)
@@ -217,8 +244,8 @@ if __name__ == "__main__":
                     else:
                         print("All invariants together form a valid conjunction.")
 
-                    if args.use_cache :
-                        an_obj.invoke_storage(filename, code, code_info_ast, frama_result)
+                    # if args.use_cache :
+                    #     an_obj.invoke_storage(filename, code, code_info_ast, frama_result)
                 else:
                     print("Frama C could not analyse the program or no result generated", len(frama_result))
 

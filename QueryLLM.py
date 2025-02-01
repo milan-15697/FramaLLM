@@ -3,29 +3,55 @@ import json
 import google.generativeai as genai
 from dotenv import load_dotenv
 import os
-# Load the .env file
+
+BASE_PROMPT = ("Compute simple loop invariant (no forall invariants) for the annotated loop including [invariant] "
+               "in the following C code. Please use the format of ACSL annotations, keep response limited to a python "
+               "list of strings of invariants, ['X'] \n\n")
+
+PROMPT_2 = (
+    "Parse the below payload detail of a program, it has information about valid, invalid invariants & AST information.\n\n" \
+    "Your task is to fix only the invalid invariant and give a new simple valid invariant (no forall invariants)." \
+    " Please use the format of ACSL annotations, keep response limited to a python list" \
+    " of strings of invariants, ['X'] ")
+
 load_dotenv()
 
 class QueryLLM:
     genai.configure(api_key=os.getenv("API_KEY"))
     model = genai.GenerativeModel(model_name='gemini-1.5-flash')
 
-    def generate_invariant(self, program):
-        GPT_Prompt = ("Compute simple loop invariant (no forall invariants) for the annotated loop including [invariant] in the following C code." +
-                      " Please use the format of ACSL annotations, keep response limited to a python list"
-                      " of strings of invariants, ['X'] "
-                      ) + program
-        return self.model.generate_content(GPT_Prompt)
+    def generate_invariant(self, program, code_info_ast=None, max_similarity_score_inv=None):
+        if code_info_ast :
+            FINAL_GPT_PROMPT = (BASE_PROMPT + program
+                          + " \n\n Also take the below AST information of the code in account for better invariants calculation\n"
+                          + json.dumps(code_info_ast))
+
+        elif max_similarity_score_inv :
+            FINAL_GPT_PROMPT = (BASE_PROMPT + program
+                          + " \nAlso take the below invariant information in account for better invariants calculation. "
+                              "The invariant belongs to a different C program which has the highest matching similarity"
+                              " with the current program in terms of AST information & Sequence Matching approach."
+                            "You will find second program and its AST information along with invariants.\n"
+                          + json.dumps(max_similarity_score_inv))
+
+        elif code_info_ast and max_similarity_score_inv :
+            FINAL_GPT_PROMPT = (BASE_PROMPT + program
+                          + " \nAlso take the below AST information of the code in account for better invariants calculation\n"
+                          + code_info_ast
+                          + " \nAlso take the below invariant information in account for better invariants calculation. "
+                                "The invariant belongs to a different C program which has the highest matching similarity"
+                                " with the current program in terms of AST information & Sequence Matching approach.\n"
+                          + max_similarity_score_inv)
+        else :
+            FINAL_GPT_PROMPT = BASE_PROMPT + program
+
+        print("FINAL_GPT_PROMPT", FINAL_GPT_PROMPT)
+        return self.model.generate_content(FINAL_GPT_PROMPT)
 
     def generate_prompt_second(self, payload):
-        GPT_Prompt = (
-                "Parse the below payload detail of a program, it has information about valid, invalid invariants & AST information.\n\n"
-                "Your task is to fix only the invalid invariant and give a new simple valid invariant (no forall invariants)."
-                " Please use the format of ACSL annotations, keep response limited to a python list"
-                " of strings of invariants, ['X'] "
-                "Payload:\n" + json.dumps(payload)
-        )
-        return self.model.generate_content(GPT_Prompt)
+        GPT_Prompt = PROMPT_2 + "Payload:\n" + json.dumps(payload)
+
+        # return self.model.generate_content(GPT_Prompt)
 
 if __name__ == "__main__" :
     code = """
