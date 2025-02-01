@@ -18,9 +18,12 @@ from CodeComparator import CodeComparator
 FRAMA_PROVEN_RESPONSE = "100% of the logical properties reached have been proven"
 in_memory = redis.Redis(host='localhost', port=6379, decode_responses=True)
 
-
 class CodeAnalysis(c_ast.NodeVisitor):
     llm_response = None
+    comparator_obj = CodeComparator()
+    llm_obj = QueryLLM()
+    db_obj = InMemoryCRUD()
+
     def __init__(self):
         self.loops = []
 
@@ -91,7 +94,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
         return modified_code
 
     def invoke_storage(self, filename, code, code_info_ast, frama_result):
-        db_obj.store_code_data_in_memory(uuid.uuid4(), filename,
+        self.db_obj.store_code_data_in_memory(uuid.uuid4(), filename,
                                          code, code_info_ast, frama_result)
 
     def parse_invariants(self, response_text):
@@ -136,19 +139,101 @@ class CodeAnalysis(c_ast.NodeVisitor):
         return results
 
     def call_LLM(self, code, code_info_ast=None, comparator_response=None) :
+        print("Calling LLM ", code_info_ast, comparator_response)
         if code_info_ast and comparator_response :
-            response = llm_obj.generate_invariant(code, code_info_ast, comparator_response)
+            response = self.llm_obj.generate_invariant(code, code_info_ast, comparator_response)
         elif code_info_ast :
-            response = llm_obj.generate_invariant(code, code_info_ast)
+            response = self.llm_obj.generate_invariant(code, code_info_ast)
         elif comparator_response :
-            response = llm_obj.generate_invariant(code, None, comparator_response)
+            response = self.llm_obj.generate_invariant(code, None, comparator_response)
         else :
-            response = llm_obj.generate_invariant(code)
+            response = self.llm_obj.generate_invariant(code)
 
         self.llm_response = response.text
 
+    def process_file(self, filename):
+        with open(filename, "r") as f:
+            code = f.read()
+            print(f"File: {filename}")
+
+            if self.db_obj.is_file_processed(filename):
+                print(f"Skipping {filename} as it is already processed.")
+                return
+
+            if args.use_ast_info and args.use_cache:
+                print(":::BASE + AST + CACHE MODE:::")
+                code_info_ast = self.extract_loops(textwrap.dedent(code))
+                print("code_info_serialized", code_info_ast)
+                comparator_response = self.comparator_obj.similarity_lookup_and_compare(code_info_ast, filename)
+                print("comparator_response MAX SCORE \n", comparator_response)
+                self.call_LLM(code, code_info_ast, comparator_response)
+            elif args.use_ast_info:
+                print(":::BASE + AST MODE:::")
+                code_info_ast = self.extract_loops(textwrap.dedent(code))
+                print("code_info_serialized", code_info_ast)
+                self.call_LLM(code, code_info_ast)
+            elif args.use_cache:
+                print(":::BASE+ CACHE MODE:::")
+                code_info_ast = self.extract_loops(textwrap.dedent(code))
+                print("code_info_serialized", code_info_ast)
+                comparator_response = self.comparator_obj.similarity_lookup_and_compare(code_info_ast, filename)
+
+                if comparator_response:
+                    print("comparator_response \n", comparator_response)
+                    self.call_LLM(code, None, comparator_response)
+                else:
+                    print("comparator_response is less than 0.8, initiating normal call \n", comparator_response)
+                    self.call_LLM(code)
+            else:
+                print(":::BASE MODE:::")
+                self.call_LLM(code)
+
+            print("LLM Response ", self.llm_response)
+            frama_result = self.parse_multiple_programs_invoke_verifier(self.llm_response, code)
+
+            if frama_result and len(frama_result) > 0:
+                print("Verification Response \n", frama_result)
+
+                if any(not res["validated"] for res in frama_result):
+                    print("Some invariants failed; conjunction invalid, printing the results")
+
+                    valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
+                    invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
+
+                    if args.allow_query_again:
+                        payload = {
+                            "code": code,
+                            "valid_invariants": valid_invariants,
+                            "invalid_invariants": invalid_invariants,
+                            "ast_information": code_info_ast
+                        }
+
+                        print("Querying LLM again ", payload)
+                        response = self.llm_obj.generate_prompt_second(payload)
+                        print("Zweiter Response von LLM: ", response.text)
+                        frama_result = self.parse_multiple_programs_invoke_verifier(response.text, code)
+                        print("Verification Response \n", frama_result)
+                else:
+                    print("All invariants together form a valid conjunction.")
+
+                if args.use_cache or args.use_ast_info :
+                    self.invoke_storage(filename, code, code_info_ast, frama_result)
+            else:
+                print("Frama C could not analyse the program or no result generated", len(frama_result))
+
+            print("=" * 50)
+
+    def process_folder(self, folder_path):
+        for filename in os.listdir(folder_path):
+            if filename.endswith(".c"):
+                file_path = os.path.join(folder_path, filename)
+                self.process_file(file_path)
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="LLM-Based Invariant Generation with Optional Caching")
+
+    parser.add_argument('-p','--path', type=str, help="Path to the C program file", required=True)
+
     parser.add_argument(
         "--use-cache",
         action="store_true",
@@ -166,84 +251,18 @@ if __name__ == "__main__":
         action="store_true",
         help="Allow further iteration to LLM"
     )
+    an_obj = CodeAnalysis()
 
     args = parser.parse_args()
+    path = args.path
 
-    # folder_path = "sv-benchmarks/loop-invariants-1"
-    folder_path = "sv-benchmarks/temp"
-
-    an_obj = CodeAnalysis()
-    comparator_obj = CodeComparator()
-    llm_obj = QueryLLM()
-    db_obj = InMemoryCRUD()
-
-    for filename in os.listdir(folder_path):
-        if filename.endswith(".c"):
-            file_path = os.path.join(folder_path, filename)
-            with open(file_path, "r") as f:
-                code = f.read()
-                print(f"File: {filename}")
-
-                if args.use_cache and db_obj.is_file_processed(filename):
-                    print(f"Skipping {filename} as it is already processed.")
-                    continue
-
-                elif args.use_ast_info :
-                    code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
-                    print("code_info_serialized", code_info_ast)
-                    an_obj.call_LLM(code, code_info_ast)
-
-                elif args.use_cache :
-                    code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
-                    print("code_info_serialized", code_info_ast)
-                    comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
-                    print("comparator_response \n", comparator_response)
-                    # if found > 80% accuracy, try validate first and if failure case, call to LLM
-
-                    an_obj.call_LLM(code, None, comparator_response)
-
-                elif args.use_ast_info and args.use_cache :
-                    code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
-                    print("code_info_serialized", code_info_ast)
-
-                    comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
-                    print("comparator_response MAX SCORE \n", comparator_response)
-                    an_obj.call_LLM(code, code_info_ast, comparator_response)
-
-                else :
-                    an_obj.call_LLM(code)
-
-                print("LLM Response ", an_obj.llm_response)
-                frama_result = an_obj.parse_multiple_programs_invoke_verifier(an_obj.llm_response, code)
-
-                if frama_result and len(frama_result) > 0 :
-                    print("Verification Response \n", frama_result)
-
-                    if any(not res["validated"] for res in frama_result):
-                        print("Some invariants failed; conjunction invalid, printing the results")
-
-                        valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
-                        invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
-
-                        if args.allow_query_again :
-                            payload = {
-                                "code": code,
-                                "valid_invariants": valid_invariants,
-                                "invalid_invariants": invalid_invariants,
-                                "ast_information": code_info_ast
-                            }
-
-                            print("Querying LLM again ", payload)
-                            response = llm_obj.generate_prompt_second(payload)
-                            print("Zweiter Response von LLM: ", response.text)
-                            frama_result = an_obj.parse_multiple_programs_invoke_verifier(response.text, code)
-                            print("Verification Response \n", frama_result)
-                    else:
-                        print("All invariants together form a valid conjunction.")
-
-                    # if args.use_cache :
-                    #     an_obj.invoke_storage(filename, code, code_info_ast, frama_result)
-                else:
-                    print("Frama C could not analyse the program or no result generated", len(frama_result))
-
-                print("=" * 50)
+    try:
+        if os.path.isfile(path):
+            an_obj.process_file(path)
+        elif os.path.isdir(path):
+            an_obj.process_folder(path)
+        else:
+            print(f"Error: The provided path '{args.path}' is neither a file nor a directory.")
+    except Exception as ex:
+        print(f"An exception was caught: {ex}")
+        sys.exit(1)
