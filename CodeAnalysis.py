@@ -118,7 +118,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
         results = []
         frama_obj = FramaVerify()
         response = self.parse_invariants(response)
-        print("sanitized_text", response)
 
         for invariant in response:
             try:
@@ -171,7 +170,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     # folder_path = "sv-benchmarks/loop-invariants-1"
-    folder_path = "sv-benchmarks/loop-zilu-0-10"
+    folder_path = "sv-benchmarks/temp"
+
     an_obj = CodeAnalysis()
     comparator_obj = CodeComparator()
     llm_obj = QueryLLM()
@@ -183,7 +183,6 @@ if __name__ == "__main__":
             with open(file_path, "r") as f:
                 code = f.read()
                 print(f"File: {filename}")
-
 
                 if args.use_cache and db_obj.is_file_processed(filename):
                     print(f"Skipping {filename} as it is already processed.")
@@ -198,10 +197,9 @@ if __name__ == "__main__":
                     code_info_ast = an_obj.extract_loops(textwrap.dedent(code))
                     print("code_info_serialized", code_info_ast)
                     comparator_response = comparator_obj.similarity_lookup_and_compare(code_info_ast)
-                    # if found > 80% accuracy, try validate first and if failure case, call to LLM
-                    # fetch the target program and invariants
-
                     print("comparator_response \n", comparator_response)
+                    # if found > 80% accuracy, try validate first and if failure case, call to LLM
+
                     an_obj.call_LLM(code, None, comparator_response)
 
                 elif args.use_ast_info and args.use_cache :
@@ -216,7 +214,6 @@ if __name__ == "__main__":
                     an_obj.call_LLM(code)
 
                 print("LLM Response ", an_obj.llm_response)
-
                 frama_result = an_obj.parse_multiple_programs_invoke_verifier(an_obj.llm_response, code)
 
                 if frama_result and len(frama_result) > 0 :
@@ -230,7 +227,7 @@ if __name__ == "__main__":
 
                         if args.allow_query_again :
                             payload = {
-                                "code": code,  # Include the code only once
+                                "code": code,
                                 "valid_invariants": valid_invariants,
                                 "invalid_invariants": invalid_invariants,
                                 "ast_information": code_info_ast

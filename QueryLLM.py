@@ -4,13 +4,13 @@ import google.generativeai as genai
 from dotenv import load_dotenv
 import os
 
-BASE_PROMPT = ("Compute simple loop invariant (no forall invariants) for the annotated loop including [invariant] "
+BASE_PROMPT = ("Compute loop invariant for the annotated loop including [invariant] "
                "in the following C code. Please use the format of ACSL annotations, keep response limited to a python "
                "list of strings of invariants, ['X'] \n\n")
 
 PROMPT_2 = (
     "Parse the below payload detail of a program, it has information about valid, invalid invariants & AST information.\n\n" \
-    "Your task is to fix only the invalid invariant and give a new simple valid invariant (no forall invariants)." \
+    "Your task is to fix only the invalid invariant and give a new simple valid invariant." \
     " Please use the format of ACSL annotations, keep response limited to a python list" \
     " of strings of invariants, ['X'] ")
 
