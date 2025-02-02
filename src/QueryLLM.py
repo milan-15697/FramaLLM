@@ -4,13 +4,14 @@ import google.generativeai as genai
 from dotenv import load_dotenv
 import os
 
-BASE_PROMPT = ("Compute loop invariant for the annotated loop including [invariant] "
-               "in the following C code. Please use the format of ACSL annotations, keep response limited to a python "
+BASE_PROMPT = ("Compute advanced loop invariants for the annotated loop (discard forall type invariants) including in the following C code."
+               "Please use the format of ACSL annotations, keep response limited to a python "
                "list of strings of invariants, ['X'] \n\n")
 
 PROMPT_2 = (
-    "Parse the below payload detail of a program, it has information about valid, invalid invariants & AST information.\n\n" \
-    "Your task is to fix only the invalid invariant and give a new simple valid invariant." \
+    "Invalid invariants were provided by you in previous run. Please parse the below payload detail of a program,"
+    " it has information about C code, its valid, invalid invariants & AST information.\n\n" \
+    "Your task is to fix the invalid invariant and give a new simple valid invariant." \
     " Please use the format of ACSL annotations, keep response limited to a python list" \
     " of strings of invariants, ['X'] ")
 
@@ -47,12 +48,12 @@ class QueryLLM:
             FINAL_GPT_PROMPT = BASE_PROMPT + program
 
         print("FINAL_GPT_PROMPT", FINAL_GPT_PROMPT)
-        return self.model.generate_content(FINAL_GPT_PROMPT)
+        return self.model.generate_content(FINAL_GPT_PROMPT).text
 
     def generate_prompt_second(self, payload):
         GPT_Prompt = PROMPT_2 + "Payload:\n" + json.dumps(payload)
 
-        # return self.model.generate_content(GPT_Prompt)
+        return self.model.generate_content(GPT_Prompt).text
 
 if __name__ == "__main__" :
     code = """

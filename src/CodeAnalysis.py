@@ -149,7 +149,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
         else :
             response = self.llm_obj.generate_invariant(code)
 
-        self.llm_response = response.text
+        self.llm_response = response
 
     def process_file(self, filename):
         with open(filename, "r") as f:
@@ -199,22 +199,36 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
                     valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
                     invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
+
                     print("Valid Invariants: ", valid_invariants)
                     print("Invalid Invariants: ", invalid_invariants)
 
-                    if args.allow_query_again:
-                        payload = {
-                            "code": code,
-                            "valid_invariants": valid_invariants,
-                            "invalid_invariants": invalid_invariants,
-                            "ast_information": code_info_ast
-                        }
 
-                        print("Querying LLM again ", payload)
-                        response = self.llm_obj.generate_prompt_second(payload)
-                        print("Zweiter Response von LLM: ", response.text)
-                        frama_result = self.parse_multiple_programs_invoke_verifier(response.text, code)
-                        print("Verification Response \n", frama_result)
+                    if args.allow_query_again:
+                        while(any(not res["validated"] for res in frama_result)):
+                            valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
+                            invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
+
+                            print("Valid Invariants: ", valid_invariants)
+                            print("Invalid Invariants: ", invalid_invariants)
+
+                            payload = {
+                                "code": code,
+                                "valid_invariants": valid_invariants,
+                                "invalid_invariants": invalid_invariants,
+                                "ast_information": code_info_ast
+                            }
+
+                            print("Querying LLM again ", payload)
+                            response = self.llm_obj.generate_prompt_second(payload)
+                            print("Iterative Response von LLM: ", response)
+                            frama_result = self.parse_multiple_programs_invoke_verifier(response, code)
+                            # print("Verification Response \n", frama_result)
+                            time.sleep(5)
+
+                        print("All invariants together form a valid conjunction.")
+                        valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
+                        print("Valid Invariants: ", valid_invariants)
                 else:
                     print("All invariants together form a valid conjunction.")
                     valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
