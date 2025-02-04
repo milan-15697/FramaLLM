@@ -10,8 +10,9 @@ BASE_PROMPT = ("Compute advanced loop invariants for the annotated loop (discard
 
 PROMPT_2 = (
     "Invalid invariants were provided by you in previous run. Please parse the below payload detail of a program,"
-    " it has information about C code, its valid, invalid invariants & AST information.\n\n" \
-    "Your task is to fix the invalid invariant and give a new simple valid invariant." \
+    " it has information about C code, its valid, invalid invariants provided by you & AST information.\n\n" \
+    "Your task is to fix the invalid invariant and give a new simple valid invariant. "
+    "Do not strictly repeat invalid invariants again, parse the list of invalid_invariants to check that info." \
     " Please use the format of ACSL annotations, keep response limited to a python list" \
     " of strings of invariants, ['X'] ")
 
@@ -19,7 +20,7 @@ load_dotenv()
 
 class QueryLLM:
     genai.configure(api_key=os.getenv("API_KEY"))
-    model = genai.GenerativeModel(model_name='gemini-1.5-flash')
+    model = genai.GenerativeModel(model_name='gemini-2.0-flash-exp')
 
     def generate_invariant(self, program, code_info_ast=None, max_similarity_score_inv=None):
         if code_info_ast and max_similarity_score_inv :
@@ -52,7 +53,7 @@ class QueryLLM:
 
     def generate_prompt_second(self, payload):
         GPT_Prompt = PROMPT_2 + "Payload:\n" + json.dumps(payload)
-
+        print("GPT_Prompt", GPT_Prompt)
         return self.model.generate_content(GPT_Prompt).text
 
 if __name__ == "__main__" :

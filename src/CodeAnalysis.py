@@ -205,6 +205,9 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
 
                     if args.allow_query_again:
+                        valid_inv_list = []
+                        invalid_inv_list = []
+
                         while(any(not res["validated"] for res in frama_result)):
                             valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
                             invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
@@ -212,10 +215,13 @@ class CodeAnalysis(c_ast.NodeVisitor):
                             print("Valid Invariants: ", valid_invariants)
                             print("Invalid Invariants: ", invalid_invariants)
 
+                            invalid_inv_list.append(invalid_invariants)
+                            valid_inv_list.append(valid_invariants)
+
                             payload = {
                                 "code": code,
-                                "valid_invariants": valid_invariants,
-                                "invalid_invariants": invalid_invariants,
+                                "valid_invariants": valid_inv_list,
+                                "invalid_invariants": invalid_inv_list,
                                 "ast_information": code_info_ast
                             }
 
