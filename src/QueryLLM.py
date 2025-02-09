@@ -20,7 +20,7 @@ load_dotenv()
 
 class QueryLLM:
     genai.configure(api_key=os.getenv("API_KEY"))
-    model = genai.GenerativeModel(model_name='gemini-2.0-flash-exp')
+    model = genai.GenerativeModel('gemini-2.0-flash-exp')
 
     def generate_invariant(self, program, code_info_ast=None, max_similarity_score_inv=None):
         if code_info_ast and max_similarity_score_inv :

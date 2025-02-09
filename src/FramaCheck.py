@@ -3,8 +3,9 @@ import subprocess
 import tempfile
 
 class FramaVerify:
-    container_id = "858eb241b21d"
-    container_file_path = "/home/opam/sample.c"
+    shared_folder = "/usr/src/app/sv-benchmarks"
+    # container_id = "framac"
+    # container_file_path = "/home/opam/sample.c"
 
     def clean_code(self, code):
         lines = code.strip().splitlines()
@@ -20,17 +21,13 @@ class FramaVerify:
         code = self.clean_code(code)
 
         try:
-            with tempfile.NamedTemporaryFile(suffix=".c", delete=False) as temp_file:
+            with tempfile.NamedTemporaryFile(suffix=".c", dir=self.shared_folder, delete=False) as temp_file:
                 temp_file.write(code.encode('utf-8'))  # Save the code in UTF-8 encoding
                 temp_file_path = temp_file.name
 
-            copy_command = ["docker", "cp", temp_file_path, f"{self.container_id}:{self.container_file_path}"]
-            subprocess.run(copy_command, check=True)
-            chmod_command = ["docker", "exec", "--user", "root", self.container_id, "chmod", "644", self.container_file_path]
-            subprocess.run(chmod_command, check=True)
-
-            exec_command = ["docker", "exec", "-it", self.container_id, "frama-c", "-eva", self.container_file_path]
-            return subprocess.run(exec_command, check=True, text=True, capture_output=True).stdout
+            exec_command = ["frama-c", "-eva", temp_file_path]
+            result = subprocess.run(exec_command, check=True, text=True, capture_output=True)
+            return result.stdout
         except Exception as ex:
             print(f"An exception was caught while analysing via FramaC for \n\n {code} ,\n\n, {ex}")
             pass
