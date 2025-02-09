@@ -21,6 +21,6 @@ FROM frama AS final
 
 COPY --chown=www-data:www-data src /usr/src/app
 
-RUN chmod -R 755 /usr/src/app/
+RUN mkdir -p /usr/src/app && chmod -R 755 /usr/src/app
 
 CMD ["tail", "-f", "/dev/null"]
