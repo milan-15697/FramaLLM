@@ -1,3 +1,20 @@
+extern void abort(void);
+#include <assert.h>
+void reach_error() { assert(0); }
+extern void abort(void);
+void assume_abort_if_not(int cond) {
+  if(!cond) {abort();}
+}
+
+extern int __VERIFIER_nondet_int(void);
+void __VERIFIER_assert(int cond) {
+  if (!(cond)) {
+    ERROR: {reach_error();abort();}
+  }
+  return;
+}
+extern unsigned int __VERIFIER_nondet_uint();
+
 #define LIMIT 1000000
 
 int main()
@@ -24,5 +41,6 @@ int main()
      C[i]=A[i]+B[i];
   
   for(i=0;i<M;i++)
-//@ assert C[i]==A[i]+B[i];
+     __VERIFIER_assert(C[i]==A[i]+B[i]);
 }
+

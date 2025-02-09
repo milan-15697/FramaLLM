@@ -1,3 +1,17 @@
+extern void abort(void);
+extern void __assert_fail(const char *, const char *, unsigned int, const char *) __attribute__ ((__nothrow__ , __leaf__)) __attribute__ ((__noreturn__));
+void reach_error() { __assert_fail("0", "trex03-1.c", 3, "reach_error"); }
+
+void __VERIFIER_assert(int cond) {
+  if (!(cond)) {
+    ERROR: {reach_error();abort();}
+  }
+  return;
+}
+
+extern unsigned int __VERIFIER_nondet_uint();
+extern _Bool __VERIFIER_nondet_bool();
+
 int main()
 {
   unsigned int x1=__VERIFIER_nondet_uint(), x2=__VERIFIER_nondet_uint(), x3=__VERIFIER_nondet_uint();
@@ -13,6 +27,7 @@ int main()
     c2=__VERIFIER_nondet_bool();
   }
 
-//@ assert x1==0 && x2==0 && x3==0;
+  __VERIFIER_assert(x1==0 && x2==0 && x3==0);
   return 0;
 }
+
