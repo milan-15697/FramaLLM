@@ -228,7 +228,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                             response = self.llm_obj.generate_prompt_second(payload)
                             print("Iterative Response von LLM: ", response)
                             frama_result = self.parse_multiple_programs_invoke_verifier(response, code)
-                            time.sleep(1)
+                            time.sleep(0.5)
 
                         print("All invariants together form a valid conjunction.")
                         valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
