@@ -3,7 +3,7 @@ import json
 from datetime import datetime
 
 class InMemoryCRUD():
-    in_memory = redis.Redis(host='localhost', port=6379, decode_responses=True)
+    in_memory = redis.Redis(host='redis', port=6379, decode_responses=True)
 
     def store_code_data_in_memory(self, program_id, file_name, code, code_info_serialized, frama_results):
         key_program_metadata = f"program:{program_id}:metadata"

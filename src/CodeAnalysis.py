@@ -16,7 +16,6 @@ from FramaCheck import FramaVerify
 from CodeComparator import CodeComparator
 
 FRAMA_PROVEN_RESPONSE = "100% of the logical properties reached have been proven"
-in_memory = redis.Redis(host='localhost', port=6379, decode_responses=True)
 
 class CodeAnalysis(c_ast.NodeVisitor):
     llm_response = None
@@ -115,7 +114,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
         except json.JSONDecodeError as e:
             print(f"Error decoding JSON: {e}")
             print(f"Original Response: {response_text}")
-            return []  # Return an empty list on failure
+            return []
 
     def parse_multiple_programs_invoke_verifier(self, response, input_code):
         results = []
@@ -229,8 +228,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                             response = self.llm_obj.generate_prompt_second(payload)
                             print("Iterative Response von LLM: ", response)
                             frama_result = self.parse_multiple_programs_invoke_verifier(response, code)
-                            # print("Verification Response \n", frama_result)
-                            time.sleep(5)
+                            time.sleep(1)
 
                         print("All invariants together form a valid conjunction.")
                         valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
@@ -240,8 +238,8 @@ class CodeAnalysis(c_ast.NodeVisitor):
                     valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
                     print("Valid Invariants: ", valid_invariants)
 
-                # if args.use_cache or args.use_ast_info :
-                #     self.invoke_storage(filename, code, code_info_ast, frama_result)
+                if args.use_cache or args.use_ast_info :
+                    self.invoke_storage(filename, code, code_info_ast, frama_result)
             else:
                 print("Frama C could not analyse the program or no result generated", len(frama_result))
 
