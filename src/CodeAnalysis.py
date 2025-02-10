@@ -27,7 +27,8 @@ class CodeAnalysis(c_ast.NodeVisitor):
     llm_start_time = None
     llm_end_time = None
     code_info_ast = None
-    MAX_LLM_QUERY_COUNT = 5
+    LLM_QUERY_COUNT = 0
+    LLM_QUERY_MAX_LIMIT = 8
 
     def __init__(self):
         self.loops = []
@@ -134,7 +135,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
         for invariant in response:
             try:
                 modified_program = self.modify_code_with_invariants(input_code, invariant)
-                print("Modified program ", modified_program)
+                # print("Modified program ", modified_program)
                 analysis_output = frama_obj.execute_frama_c_analysis(modified_program)
 
                 if analysis_output :
@@ -266,10 +267,11 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 }
 
             print("Querying LLM again ", payload)
-            if self.MAX_LLM_QUERY_COUNT == 0 :
+            if self.LLM_QUERY_COUNT == self.LLM_QUERY_MAX_LIMIT :
                 raise ValueError("LLM Query limit reached.")
             else:
-                self.MAX_LLM_QUERY_COUNT -= 1
+                print("LLM Iteration: ", self.LLM_QUERY_COUNT + 1)
+                self.LLM_QUERY_COUNT += 1
 
             response = self.llm_obj.generate_prompt_second(payload)
             print("Iterative Response von LLM: ", response)
