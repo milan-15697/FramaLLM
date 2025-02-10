@@ -1,3 +1,15 @@
+extern void abort(void);
+extern void __assert_fail(const char *, const char *, unsigned int, const char *) __attribute__ ((__nothrow__ , __leaf__)) __attribute__ ((__noreturn__));
+void reach_error() { __assert_fail("0", "eureka_01-2.c", 3, "reach_error"); }
+
+void __VERIFIER_assert(int cond) {
+  if (!(cond)) {
+    ERROR: {reach_error();abort();}
+  }
+  return;
+}
+int INFINITY = 899;
+
 int main(){
   int nodecount = 5;
   int edgecount = 20;
@@ -42,8 +54,9 @@ int main(){
 
   for(i = 0; i < nodecount; i++)
     {
-//@ assert distance[i]>=0;
+      __VERIFIER_assert(distance[i]>=0);
     }
 
   return 0;
 }
+
