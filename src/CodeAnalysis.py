@@ -62,7 +62,14 @@ class CodeAnalysis(c_ast.NodeVisitor):
             return buf_contents
         return str(node)
 
-    def extract_loops(self, c_code):
+    def clean_code(self, code):
+        code = re.sub(r'//@\s*assert.*;', '', code, flags=re.MULTILINE)
+        code = re.sub(r'^#.*$', '', code, flags=re.MULTILINE)
+        code = re.sub(r'//.*$', '', code, flags=re.MULTILINE)
+        return code
+
+    def construct_ast_info(self, c_code):
+        c_code = self.clean_code(c_code)
         self.loops.clear()
         parser = c_parser.CParser()
         try:
@@ -180,22 +187,21 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 print(f"Skipping {filename} as it is already processed.")
                 return
 
+            if args.ast or args.cache :
+                self.code_info_ast = self.construct_ast_info(textwrap.dedent(code))
+                print("code_info_serialized", self.code_info_ast)
+
             if args.ast and args.cache:
                 print(":::BASE + AST + CACHE MODE:::")
-                self.code_info_ast = self.extract_loops(textwrap.dedent(code))
-                print("code_info_serialized", self.code_info_ast)
                 comparator_response = self.comparator_obj.similarity_lookup_and_compare(self.code_info_ast, filename)
                 print("comparator_response MAX SCORE \n", comparator_response)
                 self.call_LLM(code, comparator_response)
             elif args.ast:
                 print(":::BASE + AST MODE:::")
-                self.code_info_ast = self.extract_loops(textwrap.dedent(code))
-                print("code_info_serialized", self.code_info_ast)
+                # print("code_info_serialized", self.code_info_ast)
                 self.call_LLM(code)
             elif args.cache:
                 print(":::BASE+ CACHE MODE:::")
-                self.code_info_ast = self.extract_loops(textwrap.dedent(code))
-                print("code_info_serialized", self.code_info_ast)
                 comparator_response = self.comparator_obj.similarity_lookup_and_compare(self.code_info_ast, filename)
 
                 if comparator_response:
