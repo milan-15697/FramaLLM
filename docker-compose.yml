@@ -9,6 +9,7 @@ services:
     container_name: framallm
     volumes:
       - ./sv-benchmarks:/usr/src/app/sv-benchmarks
+      - ./sv-benchmarks-cleaned:/usr/src/app/sv-benchmarks-cleaned
     stdin_open: true
     tty: true
     env_file:
