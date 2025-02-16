@@ -36,36 +36,3 @@ class FramaVerify:
                 os.remove(temp_file_path)
             except Exception as cleanup_error:
                 print(f"Could not delete temporary file: {cleanup_error}")
-
-if __name__ == "__main__":
-    obj = FramaVerify()
-    code = r"""
-extern void abort(void);
-void reach_error() { __assert_fail("0", "eq1.c", 3, "reach_error"); }
-extern unsigned int __VERIFIER_nondet_uint(void);
-
-int main(void) {
-  unsigned int w = __VERIFIER_nondet_uint();
-  unsigned int x = w;
-  unsigned int y = __VERIFIER_nondet_uint();
-  unsigned int z = y;
-
-  /*@ loop invariant y == z && w == x; */
-while (__VERIFIER_nondet_uint()) {
-    if (__VERIFIER_nondet_uint()) {
-      ++w; ++x;
-    } else {
-      --y; --z;
-    }
-  }
-
-  return 0;
-}
-
-            """
-
-    analysis_output = obj.execute_frama_c_analysis(code)
-
-    if analysis_output:
-        print("Analysis Output:\n")
-        print(analysis_output)
