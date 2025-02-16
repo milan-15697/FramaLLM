@@ -74,8 +74,3 @@ class InMemoryCRUD():
         except Exception as ex :
             print(ex)
             pass
-
-if __name__ == "__main__":
-    db_obj = InMemoryCRUD()
-    print(db_obj.is_file_processed("main.c"))
-    print(db_obj.is_file_processed("benchmark08_conjunctive.c"))

@@ -38,22 +38,3 @@ class CodeComparator(c_ast.NodeVisitor):
         invariants = self.in_memory_obj.in_memory.lrange(k_inv, 0, -1)
         metadata = self.in_memory_obj.in_memory.hgetall(k_md)
         return (max(similarities, key=lambda x: x[2]), invariants, metadata)
-
-if __name__ == "__main__":
-    comp_obj = CodeComparator()
-    code_under_check = """
-int sum_natural_numbers(int n) {
-    int sum = 0;
-    int i = 1;
-    while (i <= n) {
-        sum = sum + i;  
-        i = i + 1;      
-    }
-    return sum;
-}
-
-int main() {
-    int n = 10;
-    return 0;
-}
-        """
