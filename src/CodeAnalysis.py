@@ -305,25 +305,25 @@ if __name__ == "__main__":
     parser.add_argument('-p','--path', type=str, help="Path to the C program file", required=True)
 
     parser.add_argument(
-        "--cache",
+        '-c',"--cache",
         action="store_true",
         help="Enable caching for faster invariant retrieval."
     )
 
     parser.add_argument(
-        "--ast",
+        '-a',"--ast",
         action="store_true",
         help="Enable storing invariants in in-memory cache."
     )
 
     parser.add_argument(
-        "--reiter",
+        '-r',"--reiter",
         action="store_true",
         help="Allow further iteration to LLM"
     )
 
     parser.add_argument(
-        "--bench",
+        '-b',"--bench",
         action="store_true",
         help="Start benchmarking"
     )
