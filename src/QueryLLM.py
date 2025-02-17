@@ -4,15 +4,16 @@ import google.generativeai as genai
 from dotenv import load_dotenv
 import os
 
-BASE_PROMPT = ("Provide maximum upoto 3 loop invariants for the loop (discard forall type invariants) which are strong enough to verify the following C code.\n\n"
-               "Please use the format of ACSL annotations, your answer should be only in the form of python list of strings of invariants ['X'] \n\n")
+BASE_PROMPT = ("Provide 2 loop invariants which are strong enough to verify the following C code.\n\n"
+               "Please use the format of ACSL annotations, discard forall type invariants & your answer should be limited to only"
+               " in the form of python list of strings of invariants ['X'], no other text. \n\n")
 REITER_PROMPT = (
     "Invalid invariants were provided by you in previous run. Please parse the below metadata for the program,"
     " it has information about original C code, its valid, invalid invariants provided by you & optional Abstract Syntax Tree (AST) information.\n\n" \
     "Your task is to fix and give a new set of invariants maximum upto 3.\n\n"
     "Rule: Do not repeat previous invalid invariants again in your response, parse the list of invalid_invariants to check that info.\n\n" \
     " Please use the format of ACSL annotations, your answer should be only in the form of python list" \
-    " of strings of invariants, ['X'] ")
+    " of strings of invariants, ['X'], no other text. ")
 
 REITER_PROMPT_2 = (
     "Invalid invariants were provided by you in previous run. Please parse the below metadata for the program,"
@@ -20,7 +21,7 @@ REITER_PROMPT_2 = (
     "Your task is to fix and give a new set of invariants maximum upto 3.\n\n"
     "Rule: \n\nDo not repeat previous invalid invariants again in your response, parse the list of invalid_invariants to check that info. \n\n" \
     "Please use the format of ACSL annotations, your answer should be only in the form of python list" \
-    " of strings of invariants, ['X'] ")
+    " of strings of invariants, ['X'], no other text. ")
 
 load_dotenv()
 
@@ -64,5 +65,5 @@ class QueryLLM:
         else :
             GPT_Prompt = REITER_PROMPT_2 + "Payload:\n" + json.dumps(payload)
 
-        print("GPT 2nd Prompt", GPT_Prompt)
+        # print("GPT 2nd Prompt", GPT_Prompt)
         return self.model.generate_content(GPT_Prompt).text
