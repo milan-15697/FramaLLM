@@ -139,7 +139,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
         frama_obj = FramaVerify()
         response = self.parse_invariants(response)
 
-        print("0000 RESPONSE 00000 ", type(response))
+        # print("0000 RESPONSE 00000 ", type(response))
 
         if (len(response)) == 0 :
             print("No response from LLM, returning...")
@@ -178,9 +178,9 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
         self.llm_response = response
 
-        if args.bench:
-            self.llm_end_time = time.time()
-            print("Time taken by LLM ", self.llm_end_time - self.llm_start_time)
+        # if args.bench:
+        #     self.llm_end_time = time.time()
+        #     # print("Time taken by LLM ", self.llm_end_time - self.llm_start_time)
 
     def process_file(self, filename):
         if args.bench :
@@ -192,7 +192,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
             if args.ast or args.cache :
                 self.code_info_ast = self.construct_ast_info(textwrap.dedent(code))
-                print("code_info_serialized", self.code_info_ast)
+                # print("code_info_serialized", self.code_info_ast)
 
             if args.ast and args.cache:
                 if self.db_obj.is_file_processed(filename):
@@ -200,7 +200,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                     return
                 print(":::BASE + AST + CACHE MODE:::")
                 comparator_response = self.comparator_obj.similarity_lookup_and_compare(self.code_info_ast, filename)
-                print("comparator_response MAX SCORE \n", comparator_response)
+                # print("comparator_response MAX SCORE \n", comparator_response)
                 self.call_LLM(code, comparator_response)
             elif args.ast:
                 print(":::BASE + AST MODE:::")
@@ -225,9 +225,12 @@ class CodeAnalysis(c_ast.NodeVisitor):
             print("LLM Response ", self.llm_response)
             frama_result = self.parse_multiple_programs_invoke_verifier(self.llm_response, code)
 
+            print("\n\n",frama_result, "\n\n")
+            # remove above in future
+
             if frama_result and len(frama_result) > 0:
-                if any(not res["validated"] for res in frama_result):
-                    print("Some invariants failed; conjunction invalid, printing the results")
+                if any(res["validated"] for res in frama_result):
+                    print("At least one invariant verified the program with assertion")
 
                     valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
                     invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
@@ -235,13 +238,19 @@ class CodeAnalysis(c_ast.NodeVisitor):
                     print("Valid Invariants: ", valid_invariants)
                     print("Invalid Invariants: ", invalid_invariants)
 
-
-                    if args.reiter:
-                        frama_result = self.inv_reiter(code, frama_result)
+                    print(f":::Filename {filename} with invariant {json.dumps(valid_invariants)} verified:::")
                 else:
-                    print("All invariants together form a valid conjunction.")
+                    print("No invariants could verify the program")
                     valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
+                    # remove above in future
+
+                    invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
                     print("Valid Invariants: ", valid_invariants)
+                    print("Invalid Invariants: ", invalid_invariants)
+                    print(f":::Filename {filename} with invariant could not be verified:::")
+
+                if args.reiter:
+                    frama_result = self.inv_reiter(code, frama_result)
 
                 if args.cache :
                     self.invoke_storage(filename, code, frama_result)
@@ -252,33 +261,40 @@ class CodeAnalysis(c_ast.NodeVisitor):
             self.end_time = time.time()
             print("Execution Time for file", filename, self.end_time - self.start_time)
 
+    import time
+
     def inv_reiter(self, code, frama_result):
         valid_inv_list = []
         invalid_inv_list = []
 
-        while (any(not res["validated"] for res in frama_result)):
-            valid_invariants = [valid_inv_list.append(res["invariant"]) for res in frama_result if res["validated"]]
-            invalid_invariants = [invalid_inv_list.append(res["invariant"]) for res in frama_result if not res["validated"]]
+        while any(not res["validated"] for res in frama_result):
+            valid_invariants = []
+            invalid_invariants = []
+
+            for res in frama_result:
+                if res["validated"]:
+                    valid_invariants.append(res["invariant"])
+                else:
+                    invalid_invariants.append(res["invariant"])
 
             print("Valid Invariants: ", valid_invariants)
             print("Invalid Invariants: ", invalid_invariants)
 
-            if self.code_info_ast :
-                payload = {
-                    "code": code,
-                    "valid_invariants": list(set(valid_inv_list)),
-                    "invalid_invariants": list(set(invalid_inv_list)),
-                    "ast_information": self.code_info_ast
-                }
-            else :
-                payload = {
-                    "code": code,
-                    "valid_invariants": list(set(valid_inv_list)),
-                    "invalid_invariants": list(set(invalid_inv_list))
-                }
+            valid_inv_list.extend(valid_invariants)
+            invalid_inv_list.extend(invalid_invariants)
 
-            print("Querying LLM again ", payload)
-            if self.LLM_QUERY_COUNT == self.LLM_QUERY_MAX_LIMIT :
+            payload = {
+                "code": code,
+                "valid_invariants": list(set(valid_inv_list)),
+                "invalid_invariants": list(set(invalid_inv_list))
+            }
+
+            if self.code_info_ast:
+                payload["ast_information"] = self.code_info_ast
+
+            print("Querying LLM again with payload: ", payload)
+
+            if self.LLM_QUERY_COUNT >= self.LLM_QUERY_MAX_LIMIT:
                 raise ValueError("LLM Query limit reached.")
             else:
                 print("LLM Iteration: ", self.LLM_QUERY_COUNT + 1)
@@ -286,11 +302,14 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
             response = self.llm_obj.generate_iterative_response(payload)
             print("Iterative Response from LLM: ", response)
+
             frama_result = self.parse_multiple_programs_invoke_verifier(response, code)
-            time.sleep(0.5)
-        print("All invariants together form a valid conjunction.")
-        valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
-        print("Valid Invariants: ", valid_invariants)
+
+            if any(res["validated"] for res in frama_result):
+                print("At least one invariant has been validated.")
+                break
+
+            time.sleep(1)
         return frama_result
 
     def process_folder(self, folder_path):

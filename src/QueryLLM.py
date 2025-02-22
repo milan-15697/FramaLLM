@@ -4,6 +4,19 @@ import google.generativeai as genai
 from dotenv import load_dotenv
 import os
 
+RULES = """Rules:
+• **Do not use variables or functions that are not declared in the program.**
+• **Do not make any assumptions about functions whose definitions are not given.**
+• **All undefined variables contain garbage values. Do not use variables that have garbage
+values.**
+• **Do not use keywords that are not supported in ACSL annotations for loops.**
+• **Variables that are not explicitly initialized, could have garbage values. Do not make
+any assumptions about such values.**
+• **Do not use the \at(x, Pre) notation for any variable x.**
+• **Do not use __VERIFIER_loop_bound notation for any variable x.**
+• **Do not use non-deterministic function calls.**"""
+
+
 BASE_PROMPT = ("Provide 2 loop invariants which are strong enough to verify the following C code.\n\n"
                "Please use the format of ACSL annotations, discard forall type invariants & your answer should be limited to only"
                " in the form of python list of strings of invariants ['X'], no other text. \n\n")
@@ -56,7 +69,8 @@ class QueryLLM:
         else :
             FINAL_GPT_PROMPT = BASE_PROMPT + program
 
-        # print("FINAL_GPT_PROMPT", FINAL_GPT_PROMPT)
+        print("FINAL_GPT_PROMPT", FINAL_GPT_PROMPT + RULES)
+        FINAL_GPT_PROMPT = FINAL_GPT_PROMPT + RULES
         return self.model.generate_content(FINAL_GPT_PROMPT).text
 
     def generate_iterative_response(self, payload):
