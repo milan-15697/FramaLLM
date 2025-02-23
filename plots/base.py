@@ -14,7 +14,7 @@ data = pd.DataFrame({
 # Plot Box Plot
 plt.figure(figsize=(8, 6))
 sns.boxplot(data=data)
-plt.title("Box Plot of Execution Times for Different Approaches")
+plt.title("Box Plot of Mean Execution Times for Different Approaches")
 plt.ylabel("Execution Time")
 plt.show()
 
@@ -22,7 +22,7 @@ plt.show()
 plt.figure(figsize=(8, 6))
 plt.plot(base_values, label="Base", marker='o', color='blue')
 plt.plot(base_ast_values, label="Base + AST", marker='o', color='red')
-plt.title("Execution Times Over Different Runs")
+plt.title("Mean Execution Times Over Different Runs")
 plt.xlabel("Run Index")
 plt.ylabel("Execution Time")
 plt.legend()
