@@ -28,7 +28,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
     llm_end_time = None
     code_info_ast = None
     LLM_QUERY_COUNT = 0
-    LLM_QUERY_MAX_LIMIT = 8
+    LLM_QUERY_MAX_LIMIT = 5
 
     def __init__(self):
         self.loops = []
@@ -109,7 +109,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
     def invoke_storage(self, filename, code, frama_result):
         self.db_obj.store_code_data_in_memory(uuid.uuid4(), filename,
-                                         code, self.code_info_ast, frama_result)
+                 code, self.code_info_ast, frama_result, self.llm_response.usage_metadata)
 
     def parse_invariants(self, response_text):
         try:
@@ -141,7 +141,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
         # print("0000 RESPONSE 00000 ", type(response))
 
-        if (len(response)) == 0 :
+        if response is None or len(response) == 0 :
             print("No response from LLM, returning...")
             results.append({"invariant": "", "result": "", "validated": False})
             return results
@@ -163,8 +163,8 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
     def call_LLM(self, code, comparator_response=None) :
         # print("Calling LLM ", self.code_info_ast, comparator_response)
-        if args.bench :
-            self.llm_start_time = time.time()
+        # if args.bench :
+        #     self.llm_start_time = time.time()
 
         if self.code_info_ast and comparator_response :
             response = self.llm_obj.generate_invariant(code, self.code_info_ast, comparator_response)
@@ -212,8 +212,8 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 comparator_response = self.comparator_obj.similarity_lookup_and_compare(self.code_info_ast, filename)
 
                 if comparator_response:
-                    print("comparator_response \n", comparator_response)
-                    self.call_LLM(code, None, comparator_response)
+                    # print("comparator_response \n", comparator_response)
+                    self.call_LLM(code, comparator_response)
                 else:
                     print("comparator_response is less than 0.8, initiating normal call \n", comparator_response)
                     self.call_LLM(code)
@@ -222,7 +222,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 self.call_LLM(code)
 
             print("LLM Response ", self.llm_response)
-            frama_result = self.parse_multiple_programs_invoke_verifier(self.llm_response, code)
+            frama_result = self.parse_multiple_programs_invoke_verifier(self.llm_response.text, code)
 
             print("\n\n",frama_result, "\n\n")
             # remove above in future
@@ -306,7 +306,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 print("At least one invariant has been validated.")
                 break
 
-            time.sleep(1)
+            time.sleep(3)
         return frama_result
 
     def process_folder(self, folder_path):

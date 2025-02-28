@@ -4,7 +4,7 @@ import google.generativeai as genai
 from dotenv import load_dotenv
 import os
 
-RULES = """Rules:
+RULES = """\n\nRules:
 • **Do not use variables or functions that are not declared in the program.**
 • **Do not make any assumptions about functions whose definitions are not given.**
 • **All undefined variables contain garbage values. Do not use variables that have garbage
@@ -50,10 +50,21 @@ class QueryLLM:
                                 + json.dumps(code_info_ast)
                                 + " \nAlso take the below invariant information in account for better invariants calculation. "
                                   "The invariant belongs to a different C program which has the highest matching similarity"
-                                  " with the current program in terms of Abstract Syntax Tree (AST) information & Sequence Matching approach.\n\n\n"
-                                + " other invariants " + json.dumps(max_similarity_score_inv[1])
-                                + "\n\n and other C program " + json.dumps(max_similarity_score_inv[2])
+                                  " with the current program in terms of Abstract Syntax Tree (AST) information & Sequence Matching approach.\n"
+                                + "Similar program's invariants:" + json.dumps(max_similarity_score_inv[1])
+                                + "\n\nSimilar C program's AST information \n" + json.dumps(max_similarity_score_inv[2]["AST_INFORMATION"])
+                                + "\n\nSimilar C program's code \n" + json.dumps(max_similarity_score_inv[2]["SOURCE_CODE"])
                                 )
+
+            # {"VALID_COUNT": "3",
+            #  "AST_INFORMATION": "[{\"type\": \"while\", \"cond\": \"BinaryOp: <\\n  ID: x\\n  "
+            #                     "Constant: int, 20\", \"body\": \"Compound: \\n  Assignment: +=\\n    ID: x\\n    Constant: int, 2\"}]",
+            #  "FILE_REFERENCE": "sv-benchmarks-cleaned/loop-invariants/odd-mut-1.c",
+            #  "UUID": "b3131388-af9e-4881-89d0-960d796526b3", "TOTAL_INVARIANTS": "3", "INVALID_COUNT": "0",
+            #  "SOURCE_CODE": "#include <stdlib.h>\n#define assume(e) if(!(e)) exit(-1);\nextern int"
+            #                 " unknown_int(void);\n\nint main(void) {\n  unsigned int x = 0;\n  while (x < 20) {\n    "
+            #                 "x += 2;\n  }\n  {;\n//@ assert(!(x % 2));\n}\n\n  return 0;\n}\n"}
+
         elif code_info_ast :
             FINAL_GPT_PROMPT = (BASE_PROMPT + program
                           + " \n\n Also consider the below Abstract Syntax Tree (AST) information of the code in "
@@ -72,7 +83,12 @@ class QueryLLM:
 
         print("FINAL_GPT_PROMPT", FINAL_GPT_PROMPT + RULES)
         FINAL_GPT_PROMPT = FINAL_GPT_PROMPT + RULES
-        return self.model.generate_content(FINAL_GPT_PROMPT).text
+
+        try:
+            return self.model.generate_content(FINAL_GPT_PROMPT)
+        except Exception as ex:
+            print("Exception in LLM call", ex)
+            return None
 
     def generate_iterative_response(self, payload):
         if "ast_information" in payload.keys() :

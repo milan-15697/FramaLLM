@@ -5,7 +5,8 @@ from datetime import datetime
 class InMemoryCRUD():
     in_memory = redis.Redis(host='redis', port=6379, decode_responses=True)
 
-    def store_code_data_in_memory(self, program_id, file_name, code, code_info_serialized, frama_results):
+    def store_code_data_in_memory(self, program_id, file_name, code,
+                                  code_info_serialized, frama_results, llm_response):
         key_program_metadata = f"program:{program_id}:metadata"
         key_program_invariants = f"program:{program_id}:invariants"
 
@@ -26,7 +27,10 @@ class InMemoryCRUD():
             "AST_INFORMATION": json.dumps(code_info_serialized),
             "TOTAL_INVARIANTS": total,
             "VALID_COUNT": valid,
-            "INVALID_COUNT": invalid
+            "INVALID_COUNT": invalid,
+            "PROMPT_TOKEN_COUNT": str(llm_response.prompt_token_count),
+            "CANDIDATES_TOKEN_COUNT": str(llm_response.candidates_token_count),
+            "TOTAL_TOKEN_COUNT": str(llm_response.total_token_count)
         }
 
         self.in_memory.hmset(key_program_metadata, metadata_data)
@@ -34,7 +38,7 @@ class InMemoryCRUD():
         for result in frama_results:
             inv_data = {
                 "INVARIANT": result["invariant"],
-                "VALID": str(result["validated"]),
+                "VALID": str(result["validated"])
             }
 
             self.in_memory.rpush(key_program_invariants, json.dumps(inv_data))
