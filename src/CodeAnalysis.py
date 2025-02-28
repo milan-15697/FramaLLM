@@ -149,7 +149,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
         for invariant in response:
             try:
                 modified_program = self.modify_code_with_invariants(input_code, invariant)
-                # print("Modified program ", modified_program)
                 analysis_output = frama_obj.execute_frama_c_analysis(modified_program)
 
                 if analysis_output :
@@ -192,7 +191,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
             if args.ast or args.cache :
                 self.code_info_ast = self.construct_ast_info(textwrap.dedent(code))
-                # print("code_info_serialized", self.code_info_ast)
+                print("code_info_serialized", self.code_info_ast)
 
             if args.ast and args.cache:
                 if self.db_obj.is_file_processed(filename):
@@ -260,8 +259,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
         if args.bench :
             self.end_time = time.time()
             print("Execution Time for file", filename, self.end_time - self.start_time)
-
-    import time
 
     def inv_reiter(self, code, frama_result):
         valid_inv_list = []

@@ -17,7 +17,8 @@ any assumptions about such values.**
 • **Do not use non-deterministic function calls.**"""
 
 
-BASE_PROMPT = ("Provide 2 loop invariants which are strong enough to verify the following C code.\n\n"
+BASE_PROMPT = ("Provide loop invariant which is strong enough to verify the following C code. "
+               "You can provide multiple invariants that together verifies the program but max upto 3.\n\n"
                "Please use the format of ACSL annotations, discard forall type invariants & your answer should be limited to only"
                " in the form of python list of strings of invariants ['X'], no other text. \n\n")
 REITER_PROMPT = (

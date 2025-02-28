@@ -20,7 +20,7 @@ class CodeComparator(c_ast.NodeVisitor):
 
         for program in programs_in_memory:
             stored_ast = program['AST_INFORMATION']
-            if program['FILE_REFERENCE'] == file_name:
+            if program['FILE_REFERENCE'] == file_name or stored_ast == None:
                 continue
             score = self.calculate_similarity(json.dumps(code_under_check_serialized), stored_ast)
             similarities.append((program['UUID'],program['FILE_REFERENCE'] , score))
