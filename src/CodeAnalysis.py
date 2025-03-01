@@ -163,7 +163,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
         return results
 
     def call_LLM(self, code, comparator_response=None) :
-        # print("Calling LLM ", self.code_info_ast, comparator_response)
         # if args.bench :
         #     self.llm_start_time = time.time()
 
@@ -200,10 +199,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                     return
                 print(":::BASE + AST + CACHE MODE:::")
                 comparator_response = self.comparator_obj.similarity_lookup_and_compare(self.code_info_ast, filename)
-                print("Comparator_Response:\n", comparator_response)
-
-                # call frama with similarly obtained invariants
-                self.call_LLM(code, comparator_response)
+                self.comparator_result(code, comparator_response, filename)
             elif args.ast:
                 print(":::BASE + AST MODE:::")
                 self.call_LLM(code)
@@ -213,27 +209,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                     return
                 print(":::BASE+ CACHE MODE:::")
                 comparator_response = self.comparator_obj.similarity_lookup_and_compare(self.code_info_ast, filename)
-                print("Comparator_Response:\n", comparator_response[1], type(comparator_response[1]))
-
-                if comparator_response:
-                    invariants = [json.loads(item)["INVARIANT"] for item in comparator_response[1]]
-                    frama_result = self.parse_multiple_programs_invoke_verifier(invariants, code)
-                    print("\nFramaResult:\n", frama_result, "\n\n")
-
-                    (res_code, res_inv) = self.frama_result_parse_cache(code, filename, frama_result)
-
-                    if res_code == 404 :
-                        self.call_LLM(code, comparator_response)
-                    else :
-                        print(f":::Filename {filename} verified without LLM call with invariants {json.dumps(res_inv)}:::")
-                        # optional storage impl here...
-                        if args.bench:
-                            self.end_time = time.time()
-                            print("Execution Time for file", filename, self.end_time - self.start_time)
-                        sys.exit()
-                else:
-                    print("comparator_response is less than 0.8, initiating normal call \n", comparator_response)
-                    self.call_LLM(code)
+                self.comparator_result(code, comparator_response, filename)
             else:
                 print(":::BASE MODE:::")
                 self.call_LLM(code)
@@ -241,14 +217,33 @@ class CodeAnalysis(c_ast.NodeVisitor):
             print("LLM Response ", self.llm_response)
             frama_result = self.parse_multiple_programs_invoke_verifier(self.llm_response.text, code)
 
-            print("\nFramaResult:\n",frama_result, "\n\n")
-            # remove above in future
-
             self.frama_result_parse(code, filename, frama_result)
 
         if args.bench :
             self.end_time = time.time()
             print("Execution Time for file", filename, self.end_time - self.start_time)
+
+    def comparator_result(self, code, comparator_response, filename):
+        print("Comparator_Response:\n", comparator_response[1], type(comparator_response[1]))
+        if comparator_response:
+            invariants = [json.loads(item)["INVARIANT"] for item in comparator_response[1]]
+            frama_result = self.parse_multiple_programs_invoke_verifier(invariants, code)
+            print("\nFramaResult:\n", frama_result, "\n\n")
+
+            (res_code, res_inv) = self.frama_result_parse_cache(code, filename, frama_result)
+
+            if res_code == 404:
+                self.call_LLM(code, comparator_response)
+            else:
+                print(f":::Filename {filename} verified without LLM call with invariants {json.dumps(res_inv)}:::")
+                # optional storage impl here...
+                if args.bench:
+                    self.end_time = time.time()
+                    print("Execution Time for file", filename, self.end_time - self.start_time)
+                sys.exit()
+        else:
+            print("comparator_response is less than 0.8, initiating normal call \n", comparator_response)
+            self.call_LLM(code)
 
     def frama_result_parse_cache(self, code, filename, frama_result):
         if frama_result and len(frama_result) > 0:
@@ -285,6 +280,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
         return (404, invalid_invariants)
 
     def frama_result_parse(self, code, filename, frama_result):
+        print("\nFramaResult:\n", frama_result, "\n\n")
         if frama_result and len(frama_result) > 0:
             if any(res["validated"] for res in frama_result):
                 print("At least one invariant verified the program with assertion")
