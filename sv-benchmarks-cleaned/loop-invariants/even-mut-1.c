@@ -3,12 +3,12 @@
 extern int unknown_int(void);
 
 int main(void) {
-  unsigned int x = 1;
-  while (unknown_int()) {
-    x -= 1;
+  unsigned int x = 0;
+  while (x < 20) {
+    x += 2;
   }
   {;
-//@ assert(x <= 1);
+//@ assert(!(x % 2));
 }
 
   return 0;
