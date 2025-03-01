@@ -45,25 +45,18 @@ class QueryLLM:
 
     def generate_invariant(self, program, code_info_ast=None, max_similarity_score_inv=None):
         if code_info_ast and max_similarity_score_inv :
-            FINAL_GPT_PROMPT = (BASE_PROMPT + program
-                                + " \nAlso take the below Abstract Syntax Tree (AST) information of the code in account for better invariants calculation\n"
-                                + json.dumps(code_info_ast)
-                                + " \nAlso take the below invariant information in account for better invariants calculation. "
+            FINAL_GPT_PROMPT = (
+                                BASE_PROMPT +
+                                program + "\n"
+                                + "Also take the below Abstract Syntax Tree (AST) information of the code in account for better invariants calculation\n"
+                                + json.dumps(code_info_ast) + "\n"
+                                + "Also take the below invariant information in account for better invariants calculation. "
                                   "The invariant belongs to a different C program which has the highest matching similarity"
                                   " with the current program in terms of Abstract Syntax Tree (AST) information & Sequence Matching approach.\n"
                                 + "Similar program's invariants:" + json.dumps(max_similarity_score_inv[1])
                                 + "\n\nSimilar C program's AST information \n" + json.dumps(max_similarity_score_inv[2]["AST_INFORMATION"])
                                 + "\n\nSimilar C program's code \n" + json.dumps(max_similarity_score_inv[2]["SOURCE_CODE"])
                                 )
-
-            # {"VALID_COUNT": "3",
-            #  "AST_INFORMATION": "[{\"type\": \"while\", \"cond\": \"BinaryOp: <\\n  ID: x\\n  "
-            #                     "Constant: int, 20\", \"body\": \"Compound: \\n  Assignment: +=\\n    ID: x\\n    Constant: int, 2\"}]",
-            #  "FILE_REFERENCE": "sv-benchmarks-cleaned/loop-invariants/odd-mut-1.c",
-            #  "UUID": "b3131388-af9e-4881-89d0-960d796526b3", "TOTAL_INVARIANTS": "3", "INVALID_COUNT": "0",
-            #  "SOURCE_CODE": "#include <stdlib.h>\n#define assume(e) if(!(e)) exit(-1);\nextern int"
-            #                 " unknown_int(void);\n\nint main(void) {\n  unsigned int x = 0;\n  while (x < 20) {\n    "
-            #                 "x += 2;\n  }\n  {;\n//@ assert(!(x % 2));\n}\n\n  return 0;\n}\n"}
 
         elif code_info_ast :
             FINAL_GPT_PROMPT = (BASE_PROMPT + program
@@ -96,5 +89,4 @@ class QueryLLM:
         else :
             GPT_Prompt = REITER_PROMPT_2 + "Payload:\n" + json.dumps(payload)
 
-        # print("GPT 2nd Prompt", GPT_Prompt)
-        return self.model.generate_content(GPT_Prompt).text
+        return self.model.generate_content(GPT_Prompt)
