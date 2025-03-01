@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime
 import argparse
 import redis
+from types import SimpleNamespace
 from pycparser import c_parser, c_ast
 from InMemoryCRUD import InMemoryCRUD
 from QueryLLM import QueryLLM
@@ -108,8 +109,21 @@ class CodeAnalysis(c_ast.NodeVisitor):
         return modified_code
 
     def invoke_storage(self, filename, code, frama_result):
-        self.db_obj.store_code_data_in_memory(uuid.uuid4(), filename,
-                 code, self.code_info_ast, frama_result, self.llm_response.usage_metadata)
+        try:
+            if self.llm_response is None:
+                self.llm_response = SimpleNamespace(
+                    usage_metadata=SimpleNamespace(
+                        prompt_token_count=0,
+                        candidates_token_count=0,
+                        total_token_count=0
+                    )
+                )
+
+            self.db_obj.store_code_data_in_memory(uuid.uuid4(), filename,
+                     code, self.code_info_ast, frama_result, self.llm_response.usage_metadata)
+        except Except as ex:
+            print("Exception while invoking memory storage", ex)
+            pass
 
     def parse_invariants(self, response_text):
         try:
@@ -237,6 +251,9 @@ class CodeAnalysis(c_ast.NodeVisitor):
             else:
                 print(f":::Filename {filename} verified without LLM call with invariants {json.dumps(res_inv)}:::")
                 # optional storage impl here...
+                if args.cache:
+                    self.invoke_storage(filename, code, frama_result)
+
                 if args.bench:
                     self.end_time = time.time()
                     print("Execution Time for file", filename, self.end_time - self.start_time)
@@ -268,12 +285,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 print("Valid Invariants: ", valid_invariants)
                 print("Invalid Invariants: ", invalid_invariants)
                 print(f":::Filename {filename} with invariant could not be verified:::")
-
-            # if args.reiter:
-            #     frama_result = self.inv_reiter(code, frama_result)
-            #
-            # if args.cache:
-            #     self.invoke_storage(filename, code, frama_result)
         else:
             print("Frama C could not analyse the program or no result generated", len(frama_result))
 
