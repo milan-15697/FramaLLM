@@ -68,7 +68,6 @@ class InMemoryCRUD():
     def is_file_processed(self, file_name):
         try:
             keys = self.fetch_all_keys()
-
             if len(keys) == 0 :
                 return
 

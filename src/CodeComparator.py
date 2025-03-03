@@ -28,10 +28,8 @@ class CodeComparator(c_ast.NodeVisitor):
 
     def calculate_similarity(self, codeA_AST, codeB_AST):
         try:
-            codeA_AST = json.dumps(self.normalize_ast(json.loads(codeA_AST)))
-            codeB_AST = json.dumps(self.normalize_ast(json.loads(codeB_AST)))
-            # print("Normalized AST 1: ", codeA_AST, "\n", "Normalized AST 2: ", codeB_AST)
-            return SequenceMatcher(None, codeA_AST, codeB_AST).ratio()
+            return SequenceMatcher(None, json.dumps(self.normalize_ast(json.loads(codeA_AST))),
+                                   json.dumps(self.normalize_ast(json.loads(codeB_AST)))).ratio()
         except Exception as ex:
             print("Exception in normalizing the AST and similarity score calc", ex)
 
@@ -48,7 +46,6 @@ class CodeComparator(c_ast.NodeVisitor):
             if program['FILE_REFERENCE'] == file_name or stored_ast == None:
                 continue
             score = self.calculate_similarity(json.dumps(code_under_check_serialized), stored_ast)
-            # print("Score", score)
             similarities.append((program['UUID'],program['FILE_REFERENCE'] , score))
 
         similarity_score = max(similarities, key=lambda x: x[2])
