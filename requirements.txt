@@ -8,3 +8,4 @@ googleapis-common-protos==1.66.0
 redis==5.2.1
 pycparser==2.22
 python-dotenv==0.21.1
+openai==1.63.2
