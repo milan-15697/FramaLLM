@@ -134,10 +134,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
                     )
                     self.db_obj.store_code_data_in_memory(uuid.uuid4(), filename,
                                   code, self.code_info_ast, frama_result, llm_response.usage_metadata)
-                # else :
-                #     self.db_obj.store_code_data_in_memory(uuid.uuid4(), filename,
-                #                                           code, self.code_info_ast, frama_result,
-                #                                           self.llm_response.usage_metadata)
 
         except Except as ex:
             print("Exception while invoking memory storage", ex)
@@ -171,8 +167,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
         if isinstance(response, str):
             response = self.parse_invariants(response)
-
-        # print("0000 RESPONSE 00000 ", type(response))
 
         if response is None or len(response) == 0 :
             print("No response from LLM, returning...")
@@ -250,8 +244,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
             if os.getenv("USE_OPEN_ROUTER") == "True" :
                 frama_result = self.parse_multiple_programs_invoke_verifier(self.llm_response.choices[0].message.content, code)
-            # else :
-            #     frama_result = self.parse_multiple_programs_invoke_verifier(self.llm_response.text, code)
 
             self.frama_result_parse(code, filename, frama_result)
 
@@ -272,6 +264,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 self.call_LLM(code, comparator_response)
             else:
                 print(f":::Filename {filename} verified without LLM call with invariants {json.dumps(res_inv)}:::")
+
                 # optional storage impl here...
                 if args.cache:
                     self.invoke_storage(filename, code, frama_result)
@@ -374,10 +367,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
             response = self.llm_obj.generate_iterative_response(payload, self.LLM_QUERY_COUNT)
             print("Iterative Response from LLM: ", response)
 
-            # if os.getenv("USE_OPEN_ROUTER") == "True" :
             frama_result = self.parse_multiple_programs_invoke_verifier(response.choices[0].message.content, code)
-            # else:
-            #     frama_result = self.parse_multiple_programs_invoke_verifier(response.text, code)
 
             print("Reiter Frama Result:", frama_result)
             if any(res["validated"] for res in frama_result):
