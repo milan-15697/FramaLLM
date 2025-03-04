@@ -3,10 +3,8 @@ import os
 from dotenv import load_dotenv
 from OpenRouter import OpenRouter
 
-# Load environment variables
 load_dotenv()
 
-# Centralized Rules (with placeholders for dynamic addition)
 BASE_RULES = """
 Rules:
 • Do not use variables or functions that are not declared in the program.
@@ -34,7 +32,6 @@ REITER_PROMPT = (
     "Payload:\n{payload_data}\n" # Include payload here at the end
 )
 def _call_llm(prompt):
-    """Helper function to call the LLM with error handling."""
     try:
         if os.getenv("USE_OPEN_ROUTER") == "True":
             print("Initiating LLM Call")
@@ -45,7 +42,6 @@ def _call_llm(prompt):
 
 class QueryLLM:
     def _construct_initial_prompt(self, program, ast_data=None, similar_program_data=None):
-        """Constructs the initial prompt based on available data."""
         prompt = BASE_PROMPT + program
 
         if ast_data:
@@ -71,10 +67,8 @@ class QueryLLM:
         return "\n".join(dynamic_rules)
 
     def _construct_reiteration_prompt(self, payload, iteration_number):
-        """Constructs the reiteration prompt."""
         dynamic_rules = self._get_dynamic_rules(iteration_number)  # Passing the iteration number to function
 
-        # Define specific instructions based on the dynamic rules
         if dynamic_rules:
             specific_instructions = "In this iteration, apply the additional rules: " + dynamic_rules
         else:
@@ -84,7 +78,6 @@ class QueryLLM:
         return prompt
 
     def _build_rules(self, dynamic_rules=""):
-        """Builds the complete rules string by incorporating dynamic rules to it."""
         return BASE_RULES.format(dynamic_rules=dynamic_rules) # Formattin dynamic rules to the static rule set
 
     def generate_invariant(self, program, ast_data=None, similar_program_data=None):
