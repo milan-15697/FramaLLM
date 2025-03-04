@@ -4,8 +4,6 @@ import tempfile
 
 class FramaVerify:
     shared_folder = "/usr/src/app/sv-benchmarks"
-    # container_id = "framac"
-    # container_file_path = "/home/opam/sample.c"
 
     def clean_code(self, code):
         lines = code.strip().splitlines()
