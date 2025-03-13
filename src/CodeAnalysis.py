@@ -98,6 +98,8 @@ class CodeAnalysis(c_ast.NodeVisitor):
     def modify_code_with_invariants(self, code, invariant_comment):
         loop_type, loop, start, end = self.find_single_loop(code)
 
+        invariant_comment.replace(";", "")
+
         if "loop invariant" not in invariant_comment :
             invariant_comment = f"/*@ loop invariant {invariant_comment}; */\n"
 
