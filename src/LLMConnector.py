@@ -2,7 +2,7 @@ from openai import OpenAI
 from dotenv import load_dotenv
 import os
 
-class OpenRouter:
+class LLMConnector:
   client = None
   def __init__(self):
     load_dotenv()
@@ -24,7 +24,7 @@ class OpenRouter:
     )
 
 if __name__ == "__main__" :
-  OpenRouterObj = OpenRouter()
+  OpenRouterObj = LLMConnector()
   prompt = """What is Life? One Word answer only"""
   response = OpenRouterObj.call_LLM(prompt)
   print(response)
