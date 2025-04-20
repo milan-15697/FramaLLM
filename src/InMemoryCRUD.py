@@ -10,12 +10,14 @@ class InMemoryCRUD():
         key_program_metadata = f"program:{program_id}:metadata"
         key_program_invariants = f"program:{program_id}:invariants"
 
-        valid = invalid = total = 0
+        valid = invalid = partial = total = 0
 
         for result in frama_results:
-            if result["validated"] is True:
+            if result["validated"] == "True":
                 valid += 1
-            elif result["validated"] is False:
+            elif result["validated"] == "Partial":
+                partial += 1
+            elif result["validated"] == "False":
                 invalid += 1
 
             total += 1
@@ -28,6 +30,7 @@ class InMemoryCRUD():
             "TOTAL_INVARIANTS": total,
             "VALID_COUNT": valid,
             "INVALID_COUNT": invalid,
+            "PARTIAL_COUNT": partial,
             "PROMPT_TOKEN_COUNT": str(llm_response.prompt_token_count),
             "CANDIDATES_TOKEN_COUNT": str(llm_response.candidates_token_count),
             "TOTAL_TOKEN_COUNT": str(llm_response.total_token_count)

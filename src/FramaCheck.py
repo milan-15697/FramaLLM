@@ -2,7 +2,7 @@ import os
 import subprocess
 import tempfile
 
-class FramaVerify:
+class FramaConnector:
     shared_folder = "/usr/src/app/sv-benchmarks"
 
     def clean_code(self, code):

@@ -1,7 +1,7 @@
 import json
 import os
 from dotenv import load_dotenv
-from OpenRouter import OpenRouter
+from LLMConnector import LLMConnector
 
 load_dotenv()
 
@@ -35,7 +35,7 @@ def _call_llm(prompt):
     try:
         if os.getenv("USE_OPEN_ROUTER") == "True":
             print("Initiating LLM Call")
-            return OpenRouter().call_LLM(prompt)
+            return LLMConnector().call_LLM(prompt)
     except Exception as ex:
         print("Exception in LLM call", ex)
         return None

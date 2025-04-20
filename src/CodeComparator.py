@@ -24,7 +24,9 @@ class CodeComparator(c_ast.NodeVisitor):
             else:
                 return data
 
-        return recursive_normalize(ast_data)
+        normalized_ast = recursive_normalize(ast_data)
+        print("Original AST: ", ast_data, "\n", "Normalized AST: ", normalized_ast)
+        return normalized_ast
 
     def calculate_similarity(self, codeA_AST, codeB_AST):
         try:

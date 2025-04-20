@@ -13,10 +13,8 @@ from types import SimpleNamespace
 from pycparser import c_parser, c_ast
 from InMemoryCRUD import InMemoryCRUD
 from QueryLLM import QueryLLM
-from FramaCheck import FramaVerify
+from FramaCheck import FramaConnector
 from CodeComparator import CodeComparator
-
-FRAMA_PROVEN_RESPONSE = "100% of the logical properties reached have been proven"
 
 class CodeAnalysis(c_ast.NodeVisitor):
     llm_response = None
@@ -71,6 +69,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
     def construct_ast_info(self, c_code):
         c_code = self.clean_code(c_code)
+        print("C Code:\n", c_code)
         self.loops.clear()
         parser = c_parser.CParser()
         try:
@@ -136,8 +135,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                     )
                     self.db_obj.store_code_data_in_memory(uuid.uuid4(), filename,
                                   code, self.code_info_ast, frama_result, llm_response.usage_metadata)
-
-        except Except as ex:
+        except Exception as ex:
             print("Exception while invoking memory storage", ex)
             pass
 
@@ -165,7 +163,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
     def parse_multiple_programs_invoke_verifier(self, response, input_code):
         results = []
-        frama_obj = FramaVerify()
+        frama_obj = FramaConnector()
 
         if isinstance(response, str):
             response = self.parse_invariants(response)
@@ -180,14 +178,22 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 modified_program = self.modify_code_with_invariants(input_code, invariant)
                 analysis_output = frama_obj.execute_frama_c_analysis(modified_program)
 
-                if analysis_output :
-                    if FRAMA_PROVEN_RESPONSE in analysis_output:
-                        results.append({"invariant": invariant, "result": analysis_output, "validated": True})
+                if analysis_output:
+                    proven_match = re.search(r'(\d+)% of the logical properties reached have been proven', analysis_output)
+                    proven_percentage = int(proven_match.group(1)) if proven_match else 0
+                    # print("Proven Percentage: ", proven_percentage)
+
+                    if proven_percentage == 100 :
+                        results.append({"invariant": invariant, "result": analysis_output, "validated": "True"})
+                    elif proven_percentage > 0 :
+                        results.append({"invariant": invariant, "result": analysis_output, "validated": "Partial"})
                     else:
-                        results.append({"invariant": invariant, "result": analysis_output, "validated": False})
+                        results.append({"invariant": invariant, "result": analysis_output, "validated": "False"})
             except Exception as ex:
                 print(f"An exception was caught while analysing via FramaC: {ex}")
                 pass
+
+        # print("Frama Result: ", results)
         return results
 
     def call_LLM(self, code, comparator_response=None) :
@@ -205,6 +211,11 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
         self.llm_response = response
 
+        # print("Response: ", response)
+        print("Total Tokens: ",response.usage.total_tokens)
+        print("Message Content: ", response.choices[0].message.content)
+
+
         # if args.bench:
         #     self.llm_end_time = time.time()
         #     # print("Time taken by LLM ", self.llm_end_time - self.llm_start_time)
@@ -219,7 +230,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
             if args.ast or args.cache :
                 self.code_info_ast = self.construct_ast_info(textwrap.dedent(code))
-                # print("code_info_serialized", self.code_info_ast)
+                print("code_info_serialized", self.code_info_ast)
 
             if args.ast and args.cache:
                 if self.db_obj.is_file_processed(filename):
@@ -281,18 +292,21 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
     def frama_result_parse_cache(self, code, filename, frama_result):
         if frama_result and len(frama_result) > 0:
-            if any(res["validated"] for res in frama_result):
+            if any(res["validated"] for res in frama_result 
+                if res["validated"] == "True" or res["validated"] == "Partial"):
+                
+                full_valid_invariants = [res["invariant"] for res in frama_result if res["validated"] == "True" ]
+                partial_valid_invariants = [res["invariant"] for res in frama_result if res["validated"] == "Partial"]
+                invalid_invariants = [res["invariant"] for res in frama_result if res["validated"] == "False"]
 
-                valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
-                invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
-
-                print("Valid Invariants: ", valid_invariants)
+                print("Full Valid Invariants: ", full_valid_invariants)
+                print("Partial Valid Invariants: ", partial_valid_invariants)
                 print("Invalid Invariants: ", invalid_invariants)
-                print(f":::Filename {filename} verified with at least one invariant {json.dumps(valid_invariants)}:::")
+                print(f":::Filename {filename} verified with at least one invariant {json.dumps(full_valid_invariants + partial_valid_invariants)}:::")
 
-                return (200, valid_invariants)
+                return (200, full_valid_invariants + partial_valid_invariants)
             else:
-                invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
+                invalid_invariants = [res["invariant"] for res in frama_result if res["validated"] == "False"]
                 print(f":::Filename {filename} with invariants {invalid_invariants} could not be verified:::")
         else:
             print("Frama C could not analyse the program or no result generated", len(frama_result))
@@ -300,23 +314,26 @@ class CodeAnalysis(c_ast.NodeVisitor):
         return (404, invalid_invariants)
 
     def frama_result_parse(self, code, filename, frama_result):
-        # print("\nFramaResult:\n", frama_result, "\n\n")
         if frama_result and len(frama_result) > 0:
-            if any(res["validated"] for res in frama_result):
+            if any(res["validated"] for res in frama_result 
+                if res["validated"] == "True" or res["validated"] == "Partial"):
                 print("At least one invariant verified the program with assertion")
 
-                valid_invariants = [res["invariant"] for res in frama_result if res["validated"]]
-                invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
+                full_valid_invariants = [res["invariant"] for res in frama_result if res["validated"] == "True" ]
+                partial_valid_invariants = [res["invariant"] for res in frama_result if res["validated"] == "Partial"]
+                invalid_invariants = [res["invariant"] for res in frama_result if res["validated"] == "False"]
 
-                print("Valid Invariants: ", valid_invariants)
+                print("Full Valid Invariants: ", full_valid_invariants)
+                print("Partial Valid Invariants: ", partial_valid_invariants)
                 print("Invalid Invariants: ", invalid_invariants)
-                print(f":::Filename {filename} with invariant {json.dumps(valid_invariants)} verified:::")
+
+                print(f":::Filename {filename} with invariant {json.dumps(full_valid_invariants + partial_valid_invariants)} verified:::")
 
                 if args.cache:
                     self.invoke_storage(filename, code, frama_result)
                 return
             else:
-                invalid_invariants = [res["invariant"] for res in frama_result if not res["validated"]]
+                invalid_invariants = [res["invariant"] for res in frama_result if res["validated"] == "False"]
                 print(f":::Filename {filename} with invariants {invalid_invariants} could not be verified:::")
 
                 if args.reiter:
@@ -331,13 +348,13 @@ class CodeAnalysis(c_ast.NodeVisitor):
         valid_inv_list = []
         invalid_inv_list = []
 
-        while any(not res["validated"] for res in frama_result):
+        while any(not res["validated"] == "True" for res in frama_result):
             valid_invariants = []
             invalid_invariants = []
             frama_err = []
 
             for res in frama_result:
-                if res["validated"]:
+                if res["validated"] == "True":
                     valid_invariants.append(res["invariant"])
                 else:
                     invalid_invariants.append(res["invariant"])
@@ -372,7 +389,9 @@ class CodeAnalysis(c_ast.NodeVisitor):
             frama_result = self.parse_multiple_programs_invoke_verifier(response.choices[0].message.content, code)
 
             print("Reiter Frama Result:", frama_result)
-            if any(res["validated"] for res in frama_result):
+
+            if any(res["validated"] for res in frama_result 
+                if res["validated"] == "True" or res["validated"] == "Partial"):
                 print("At least one invariant has been validated.")
                 break
 
