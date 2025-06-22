@@ -86,7 +86,7 @@ The shell file internally calls the main entry point of our solution- CodeAnalys
 
 ### Research Impact
 
-This framework has been evaluated on **34 programs** across 8 SV-COMP categories, refer to the report's Chapter 5 for detailed evaluation results and analysis.
+This framework has been evaluated on **35 programs** across 8 SV-COMP categories, refer to the report's Chapter 5 for detailed evaluation results and analysis.
 
 ### Citation
 
