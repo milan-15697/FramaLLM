@@ -4,7 +4,7 @@
 
 Welcome to the **LLM-Driven Invariant Generation and Verification Framework**! This repository explores the intersection of formal verification and machine learning, leveraging the power of **Large Language Models (LLMs)** to automate and enhance the process of generating and validating loop invariants. Whether you're a researcher, engineer, or student, this framework offers tools and insights to push the boundaries of software verification.
 
-## 🚀 Quick Start Guide
+## Quick Start Guide
 
 ### Prerequisites
 
@@ -55,7 +55,7 @@ Before you begin, ensure you have the following installed on your system:
    ```
 
 
-### 📊 Usage Examples
+### Usage Examples
 
 Once inside the container, you can:
 
@@ -72,24 +72,23 @@ The shell file internally calls the main entry point of our solution- CodeAnalys
 ```
 
 
-### 📁 Project Structure
+### Project Structure
 
 ```
-├── docker-compose.yml          # Multi-service container orchestration
-├── Dockerfile                  # Main application container definition
+├── docker-compose.yml         # Multi-service container orchestration
+├── Dockerfile                 # Main application container definition
 ├── .env                       # Environment configuration (create this file)
 ├── sv-benchmarks/             # Original SV-COMP benchmark files
-├── sv-benchmarks-cleaned/     # Processed benchmark files
+├── sv-benchmarks-cleaned/     # Pre-processed benchmark files
 ├── src/                       # Source code directory
-├── results/                   # Generated verification results
 └── README.md                  # This file
 ```
 
-### 📈 Research Impact
+### Research Impact
 
-This framework has been evaluated on **34 programs** across 8 SV-COMP categories
+This framework has been evaluated on **34 programs** across 8 SV-COMP categories, refer to the report's Chapter 5 for detailed evaluation results and analysis.
 
-### 📚 Citation
+### Citation
 
 If you use this framework in your research, please cite:
 
@@ -102,7 +101,7 @@ If you use this framework in your research, please cite:
 }
 ```
 
-### 📞 Support
+### Support
 
 For questions, issues, or contributions:
 - Open an issue on GitLab
