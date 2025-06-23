@@ -61,12 +61,12 @@ Before you begin, ensure you have the following installed on your system:
 Once inside the container, you can:
 
 ```bash
-./bench.sh --path-to-program --mode 0 1
+./framallm.sh --path-to-program --mode 
 
 Below modes are supported:
---benchmark or -b (always needed)
 --ast or -a (optional)
 --cache or -c (optional)
+--verbose or -v (optional)
 
 You can specify the mode you want to execute in the bash cmd above. 
 The shell file internally calls the main entry point of our solution- CodeAnalysis.py 

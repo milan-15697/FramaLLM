@@ -6,7 +6,6 @@ class LLMConnector:
   client = None
   def __init__(self):
     load_dotenv()
-    print("Using " + os.getenv("MODEL") + " for this session")
     self.client = OpenAI(
       base_url="https://openrouter.ai/api/v1",
       api_key=os.getenv("LLM_KEY"),
