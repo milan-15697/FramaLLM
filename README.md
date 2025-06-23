@@ -27,6 +27,7 @@ Before you begin, ensure you have the following installed on your system:
    Create a `.env` file in the root directory with the following configuration:
    ```bash
    # LLM Configuration
+   USE_OPEN_ROUTER=True
    MODEL=openai/gpt-3.5-turbo  # or your preferred LLM model
    LLM_KEY=your_openrouter_api_key_here
    ```
