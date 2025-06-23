@@ -31,6 +31,7 @@ REITER_PROMPT = (
     "Please use the format of ACSL annotations. Answer in the form of a Python list of strings: ['X'].  No other text.\n"
     "Payload:\n{payload_data}\n" # Include payload here at the end
 )
+
 def _call_llm(prompt):
     try:
         if os.getenv("USE_OPEN_ROUTER") == "True":
@@ -56,16 +57,6 @@ class QueryLLM:
             )
         return prompt
 
-    def _get_dynamic_rules(self, iteration_number):
-        dynamic_rules = []
-
-        if iteration_number > 1:
-            dynamic_rules.append("Focus primarily on invariants related to 's' and its upper bound.")
-        if iteration_number > 3:
-            dynamic_rules.append("Try simpler invariants focusing on individual variables first.")
-
-        return "\n".join(dynamic_rules)
-
     def _construct_reiteration_prompt(self, payload, iteration_number):
         dynamic_rules = self._get_dynamic_rules(iteration_number)  # Passing the iteration number to function
 
@@ -78,18 +69,9 @@ class QueryLLM:
         return prompt
 
     def _build_rules(self, dynamic_rules=""):
-        return BASE_RULES.format(dynamic_rules=dynamic_rules) # Formattin dynamic rules to the static rule set
+        return BASE_RULES.format(dynamic_rules=dynamic_rules)
 
     def generate_invariant(self, program, ast_data=None, similar_program_data=None):
         prompt = self._construct_initial_prompt(program,  ast_data, similar_program_data)
         full_prompt = prompt + self._build_rules()
-        # print("FINAL_GPT_PROMPT", full_prompt)
-        return _call_llm(full_prompt)
-
-    def generate_iterative_response(self, payload, iteration_number):
-        prompt = self._construct_reiteration_prompt(payload, iteration_number)
-        dynamic_rules = self._get_dynamic_rules(iteration_number)
-        rules = self._build_rules(dynamic_rules)  # Building whole rules
-        full_prompt = prompt + rules
-        # print("REITER_GPT_PROMPT", full_prompt)
         return _call_llm(full_prompt)

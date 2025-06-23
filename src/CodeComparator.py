@@ -53,7 +53,7 @@ class CodeComparator(c_ast.NodeVisitor):
         similarity_score = max(similarities, key=lambda x: x[2])
         print("Max Similarity", similarity_score)
 
-        if similarity_score[2] < 0.8 :
+        if similarity_score[2] < 0.75 :
             print("No similar program found in memory")
             return None
 

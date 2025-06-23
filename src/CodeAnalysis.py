@@ -69,7 +69,8 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
     def construct_ast_info(self, c_code):
         c_code = self.clean_code(c_code)
-        print("C Code:\n", c_code)
+        if args.verbose:
+            print("C Code:\n\n", c_code)
         self.loops.clear()
         parser = c_parser.CParser()
         try:
@@ -107,7 +108,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
         else:
             modified_code = code[:start] + invariant_comment + code[start:]
 
-        # print("Modified Code:\n\n", modified_code)
         return modified_code
 
     def invoke_storage(self, filename, code, frama_result):
@@ -179,9 +179,10 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 analysis_output = frama_obj.execute_frama_c_analysis(modified_program)
 
                 if analysis_output:
+                    if args.verbose :
+                        print("FramaC Raw Output:\n\n", analysis_output)
                     proven_match = re.search(r'(\d+)% of the logical properties reached have been proven', analysis_output)
                     proven_percentage = int(proven_match.group(1)) if proven_match else 0
-                    # print("Proven Percentage: ", proven_percentage)
 
                     if proven_percentage == 100 :
                         results.append({"invariant": invariant, "result": analysis_output, "validated": "True"})
@@ -193,13 +194,9 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 print(f"An exception was caught while analysing via FramaC: {ex}")
                 pass
 
-        # print("Frama Result: ", results)
         return results
 
     def call_LLM(self, code, comparator_response=None) :
-        # if args.bench :
-        #     self.llm_start_time = time.time()
-
         if self.code_info_ast and comparator_response :
             response = self.llm_obj.generate_invariant(code, self.code_info_ast, comparator_response)
         elif self.code_info_ast :
@@ -211,14 +208,8 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
         self.llm_response = response
 
-        # print("Response: ", response)
         print("Total Tokens: ",response.usage.total_tokens)
         print("Message Content: ", response.choices[0].message.content)
-
-
-        # if args.bench:
-        #     self.llm_end_time = time.time()
-        #     # print("Time taken by LLM ", self.llm_end_time - self.llm_start_time)
 
     def process_file(self, filename):
         if args.bench :
@@ -230,7 +221,8 @@ class CodeAnalysis(c_ast.NodeVisitor):
 
             if args.ast or args.cache :
                 self.code_info_ast = self.construct_ast_info(textwrap.dedent(code))
-                print("code_info_serialized", self.code_info_ast)
+                if args.verbose:
+                    print("code_info_serialized", self.code_info_ast)
 
             if args.ast and args.cache:
                 if self.db_obj.is_file_processed(filename):
@@ -253,8 +245,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 print(":::BASE MODE:::")
                 self.call_LLM(code)
 
-            # print("LLM Response ", self.llm_response)
-
             if os.getenv("USE_OPEN_ROUTER") == "True" :
                 frama_result = self.parse_multiple_programs_invoke_verifier(self.llm_response.choices[0].message.content, code)
 
@@ -265,11 +255,12 @@ class CodeAnalysis(c_ast.NodeVisitor):
             print("Execution Time for file", filename, self.end_time - self.start_time)
 
     def comparator_result(self, code, comparator_response, filename):
-        print("Comparator_Response:\n", comparator_response)
+        if args.verbose:
+            print("Comparator_Response:\n", comparator_response)
+
         if comparator_response :
             invariants = [json.loads(item)["INVARIANT"] for item in comparator_response[1]]
             frama_result = self.parse_multiple_programs_invoke_verifier(invariants, code)
-            # print("\nFramaResult:\n", frama_result, "\n\n")
 
             (res_code, res_inv) = self.frama_result_parse_cache(code, filename, frama_result)
 
@@ -278,7 +269,6 @@ class CodeAnalysis(c_ast.NodeVisitor):
             else:
                 print(f":::Filename {filename} verified without LLM call with invariants {json.dumps(res_inv)}:::")
 
-                # optional storage impl here...
                 if args.cache:
                     self.invoke_storage(filename, code, frama_result)
 
@@ -287,7 +277,7 @@ class CodeAnalysis(c_ast.NodeVisitor):
                     print("Execution Time for file", filename, self.end_time - self.start_time)
                 sys.exit()
         else:
-            print("Sequence Matcher is less than 0.8, initiating normal call \n", comparator_response)
+            print("Sequence Matcher is less than 0.75, initiating normal call \n", comparator_response)
             self.call_LLM(code)
 
     def frama_result_parse_cache(self, code, filename, frama_result):
@@ -336,66 +326,10 @@ class CodeAnalysis(c_ast.NodeVisitor):
                 invalid_invariants = [res["invariant"] for res in frama_result if res["validated"] == "False"]
                 print(f":::Filename {filename} with invariants {invalid_invariants} could not be verified:::")
 
-                if args.reiter:
-                    frama_result = self.inv_reiter(code, frama_result)
-
                 if args.cache:
                     self.invoke_storage(filename, code, frama_result)
         else:
             print("Frama C could not analyse the program or no result generated", len(frama_result))
-
-    def inv_reiter(self, code, frama_result):
-        valid_inv_list = []
-        invalid_inv_list = []
-
-        while any(not res["validated"] == "True" for res in frama_result):
-            valid_invariants = []
-            invalid_invariants = []
-            frama_err = []
-
-            for res in frama_result:
-                if res["validated"] == "True":
-                    valid_invariants.append(res["invariant"])
-                else:
-                    invalid_invariants.append(res["invariant"])
-
-            frama_err.append(res["result"])
-
-            print("Valid Invariants: ", valid_invariants)
-            print("Invalid Invariants: ", invalid_invariants)
-
-            valid_inv_list.extend(valid_invariants)
-            invalid_inv_list.extend(invalid_invariants)
-
-            payload = {
-                "code": code,
-                "valid_invariants": list(set(valid_inv_list)),
-                "invalid_invariants": list(set(invalid_inv_list)),
-                "frama_error_message": list(set(frama_err))
-            }
-
-            if self.code_info_ast:
-                payload["ast_information"] = self.code_info_ast
-
-            if self.LLM_QUERY_COUNT >= self.LLM_QUERY_MAX_LIMIT:
-                raise ValueError("LLM Query limit reached.")
-            else:
-                print("LLM Iteration: ", self.LLM_QUERY_COUNT + 1)
-                self.LLM_QUERY_COUNT += 1
-
-            response = self.llm_obj.generate_iterative_response(payload, self.LLM_QUERY_COUNT)
-            print("Iterative Response from LLM: ", response)
-
-            frama_result = self.parse_multiple_programs_invoke_verifier(response.choices[0].message.content, code)
-
-            print("Reiter Frama Result:", frama_result)
-
-            if any(res["validated"] for res in frama_result 
-                if res["validated"] == "True" or res["validated"] == "Partial"):
-                print("At least one invariant has been validated.")
-                break
-
-        return frama_result
 
     def process_folder(self, folder_path):
         for filename in os.listdir(folder_path):
@@ -421,15 +355,15 @@ if __name__ == "__main__":
     )
 
     parser.add_argument(
-        '-r',"--reiter",
-        action="store_true",
-        help="Allow further iteration to LLM"
-    )
-
-    parser.add_argument(
         '-b',"--bench",
         action="store_true",
         help="Start benchmarking"
+    )
+
+    parser.add_argument(
+        '-v',"--verbose",
+        action="store_true",
+        help="Allow detailed logs"
     )
 
     an_obj = CodeAnalysis()

@@ -1,69 +1,54 @@
 #!/bin/bash
 
-if [ $# -lt 2 ]; then
-    echo "Usage: $0 <path_to_file> <flags> [runs] [interval]"
-    echo "Example: $0 sv-benchmarks-cleaned/loop-invariants/odd.c -b -c 3 5"
-    echo "Allowed flags: -b, -c, -a, -r (multiple flags allowed)"
+show_usage() {
+    echo "Usage: $0 <path_to_file> <flags>"
+    echo "Example: $0 sv-benchmarks-cleaned/loop-invariants/odd.c -b -c"
+    echo "Allowed flags: -b, -c, -a, -v (multiple flags allowed)"
     exit 1
+}
+
+# Check minimum arguments
+if [ $# -lt 2 ]; then
+    show_usage
 fi
 
 FILE_PATH=$1
 shift
 
+# Parse flags
 FLAGS=()
-VALID_FLAGS=("-b" "-c" "-a" "-r")
+VALID_FLAGS=("-b" "-c" "-a" "-v")
 
-while [[ "$1" =~ ^- ]]; do
-    if [[ " ${VALID_FLAGS[@]} " =~ " $1 " ]]; then
+while [[ $# -gt 0 && "$1" =~ ^- ]]; do
+    if [[ " ${VALID_FLAGS[*]} " =~ " $1 " ]]; then
         FLAGS+=("$1")
     else
-        echo "Error: Invalid flag '$1'. Allowed flags: -b, -c, -a, -r"
+        echo "Error: Invalid flag '$1'. Allowed flags: ${VALID_FLAGS[*]}"
         exit 1
     fi
     shift
 done
 
-RUNS=${1:-3}
-INTERVAL=${2:-5}
+# Check if file exists
+if [ ! -f "$FILE_PATH" ]; then
+    echo "Error: File '$FILE_PATH' not found"
+    exit 1
+fi
 
+# Run the analysis
 FLAG_STRING="${FLAGS[*]}"
-EXEC_TIMES=()
 
-START_TIME=$(date +"%Y-%m-%d %H:%M:%S")
-echo "Benchmarking started at: $START_TIME"
+echo "Running analysis: $FILE_PATH"
+echo "Flags: ${FLAG_STRING:-none}"
+echo "Started at: $(date '+%Y-%m-%d %H:%M:%S')"
+echo
 
-for i in $(seq 1 $RUNS); do
-    echo "Run $i with flags: $FLAG_STRING..."
+START=$(date +%s.%N)
+python CodeAnalysis.py -p "$FILE_PATH" $FLAG_STRING
+END=$(date +%s.%N)
 
-    # Measure execution time
-    START=$(date +%s.%N)
-    python CodeAnalysis.py -p "$FILE_PATH" $FLAG_STRING
-    END=$(date +%s.%N)
+ELAPSED_TIME=$(awk "BEGIN {printf \"%.3f\", $END - $START}")
 
-    # Compute elapsed time using awk
-    ELAPSED_TIME=$(awk "BEGIN {print $END - $START}")
-    EXEC_TIMES+=("$ELAPSED_TIME")
-
-    echo "Execution time for run $i: ${ELAPSED_TIME} seconds"
-
-    if [ $i -lt $RUNS ]; then
-        echo "Waiting for $INTERVAL seconds before the next run..."
-        sleep $INTERVAL
-    fi
-done
-
-END_TIME=$(date +"%Y-%m-%d %H:%M:%S")
-echo "Benchmarking ended at: $END_TIME"
-
-# Calculate mean execution time
-SUM=0
-for TIME in "${EXEC_TIMES[@]}"; do
-    SUM=$(awk "BEGIN {print $SUM + $TIME}")
-done
-
-MEAN_TIME=$(awk "BEGIN {print $SUM / $RUNS}")
-
-echo "Mean execution time over $RUNS runs: ${MEAN_TIME} seconds"
-
-echo "All runs completed!"
-
+echo
+echo "Completed at: $(date '+%Y-%m-%d %H:%M:%S')"
+echo "Execution time: ${ELAPSED_TIME}s"
