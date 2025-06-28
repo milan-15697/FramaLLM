@@ -4,6 +4,20 @@
 
 Welcome to the **LLM-Driven Invariant Generation and Verification Framework**! This repository explores the intersection of formal verification and machine learning, leveraging the power of **Large Language Models (LLMs)** to automate and enhance the process of generating and validating loop invariants. Whether you're a researcher, engineer, or student, this framework offers tools and insights to push the boundaries of software verification.
 
+In this research, we present a novel framework **FramaLLM**. 
+It is an advanced loop invariant generation framework that combines 
+Large Language Models with formal verification tools to automate 
+software verification. The system integrates LLM-based invariant 
+generation with Frama-C verification, featuring AST-enhanced prompt
+engineering, similarity-based caching for invariant reuse, and 
+structured feedback loops for optimized loop invariant generation. 
+Our tool provides multiple operational modes (Base, AST-enhanced, and Cache-enabled) to optimize verification success across diverse program types and complexity levels.
+
+Below you can refer to the architecture diagram of FramaLLM and setup details. The framework has been packaged as a combination of muliple Docker containers orchestrated by docker-compose for ease of setup and use for end-users.
+
+### FramaLLM- Architecture Diagram
+![image info](architecture/architecture-diagram.jpg)
+
 ## Quick Start Guide
 
 ### Prerequisites
@@ -55,7 +69,6 @@ Before you begin, ensure you have the following installed on your system:
    # You're now inside the container and can run the framework commands
    ```
 
-
 ### Usage Examples
 
 Once inside the container, you can:
@@ -87,7 +100,7 @@ The shell file internally calls the main entry point of our solution- CodeAnalys
 
 ### Research Impact
 
-This framework has been evaluated on **35 programs** across 8 SV-COMP categories, refer to the report's Chapter 5 for detailed evaluation results and analysis.
+This framework has been evaluated on **34 programs** across 8 SV-COMP categories, refer to the report's Chapter 5 for detailed evaluation results and analysis.
 
 ### Citation
 
